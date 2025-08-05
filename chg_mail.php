@@ -24,42 +24,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($newEmail === $userData['email']) {
         $error = "New email is same as current email.";
     } else {
-        // Generate token and save token data
-        $token = mail_auth_generate_token([
-            'username' => $username,
-            'new_email' => $newEmail,
-        ]);
-
-        // Generate confirmation URL
-        // Get current host and scheme (http or https)
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https" : "http";
-        $host = $_SERVER['HTTP_HOST'];  // includes domain and port if any
-        $basePath = dirname($_SERVER['SCRIPT_NAME']); // path like "/secure" if placed under subdir
-        
-        // Generate confirmation URL
-        $confirmUrl = "{$scheme}://{$host}{$basePath}/chg_mail_confirm.php?token=$token";
-
-        $subject = "Confirm your email change request";
-        $messageBody = <<<EOD
+        try {
+            // Use auto_mail_send to generate token, build URL, send mail
+            $success = auto_mail_send([
+                'token_data'  => [
+                    'username'   => $username,
+                    'new_email'  => $newEmail
+                ],
+                'recipient'   => $newEmail,
+                'target_file' => 'chg_mail_confirm.php',
+                'subject'     => 'Confirm your email change request',
+                'body'        => <<<EOD
 Hello {$username},
 
 You requested to change your email address for your account.
 
 Please click the link below to confirm this change:
 
-$confirmUrl
+__URL__
 
 If you did not request this change, please ignore this email.
 
 Regards,
 SecureStore Team
-EOD;
+EOD,
+                'expires'     => 3600  // 1 hour expiration
+            ]);
 
-        // Send confirmation email
-        if (mail_auth_send_email($newEmail, $subject, $messageBody)) {
-            $message = "Confirmation email sent to $newEmail. Please check your inbox.";
-        } else {
-            $error = "Failed to send confirmation email. Please try again later.";
+            if ($success) {
+                $message = "Confirmation email sent to $newEmail. Please check your inbox.";
+            } else {
+                $error = "Failed to send confirmation email. Please try again later.";
+            }
+        } catch (Exception $e) {
+            $error = "Error: " . $e->getMessage();
         }
     }
 }
@@ -98,4 +96,3 @@ EOD;
 
 </body>
 </html>
-

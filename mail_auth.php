@@ -4,9 +4,6 @@ use PHPMailer\PHPMailer\Exception;
 
 require_once __DIR__ . '/vendor/autoload.php';
 
-// mail_auth.php
-// Utility functions for email verification flow
-
 // Directory to store temporary tokens
 define('MAIL_AUTH_TMPDIR', __DIR__ . '/tmp_email_changes');
 
@@ -60,7 +57,9 @@ function mail_auth_invalidate_token(string $token): void {
     }
 }
 
-
+/**
+ * Send email using PHPMailer
+ */
 function mail_auth_send_email(string $to, string $subject, string $body): bool {
     $mail = new PHPMailer(true);
 
@@ -90,3 +89,44 @@ function mail_auth_send_email(string $to, string $subject, string $body): bool {
         return false;
     }
 }
+
+/**
+ * Automatically generate a confirmation token and send an email
+ * with the confirmation URL inserted into the given template.
+ *
+ * @param array $options {
+ *     @type array  $token_data   Data to store with token (e.g. ['username' => 'A', ...])
+ *     @type string $recipient    Recipient email address
+ *     @type string $target_file  Target PHP file to be used in the URL (e.g. 'login_token.php')
+ *     @type string $subject      Email subject
+ *     @type string $body         Email body template (must include '__URL__')
+ *     @type int    $expires      Expiration time in seconds (default: 86400)
+ * }
+ * @return bool true on success, false on failure
+ */
+function auto_mail_send(array $options): bool {
+    // Required keys check
+    foreach (['token_data', 'recipient', 'target_file', 'subject', 'body'] as $key) {
+        if (!isset($options[$key])) {
+            throw new InvalidArgumentException("Missing required parameter: $key");
+        }
+    }
+
+    $token = mail_auth_generate_token($options['token_data']);
+
+    // Build confirm URL
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https" : "http";
+    $host = $_SERVER['HTTP_HOST'];
+    $basePath = dirname($_SERVER['SCRIPT_NAME']);
+    $confirmUrl = "{$scheme}://{$host}{$basePath}/" . ltrim($options['target_file'], '/') . "?token=$token";
+
+    // Check and replace placeholder
+    if (strpos($options['body'], '__URL__') === false) {
+        throw new InvalidArgumentException("The email body template must include the '__URL__' placeholder.");
+    }
+    $bodyWithUrl = str_replace('__URL__', $confirmUrl, $options['body']);
+
+    // Send email
+    return mail_auth_send_email($options['recipient'], $options['subject'], $bodyWithUrl);
+}
+
