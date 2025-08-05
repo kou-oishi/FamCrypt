@@ -1,0 +1,40 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 2em;
+}
+
+
+body > .container {
+    max-width: none !important;
+    margin: 0 12px !important;
+    padding-top: 1rem !important;
+}  
+  
+
+h2 {
+    margin-bottom: 1em;
+}
+.message {
+    padding: 10px;
+    background-color: #ddffdd;
+    border: 1px solid #88cc88;
+    margin-bottom: 1em;
+    color: #336633;
+}
+.error {
+    color: #cc3333;
+    font-weight: bold;
+    margin-bottom: 1em;
+}
+
+#editor-container {
+    height: 700px;
+    max-height: 50vh;
+    overflow-y: auto;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  
