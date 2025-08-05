@@ -1,0 +1,4 @@
+# config/.htaccess
+<Files "*">
+    Deny from all
+</Files>
