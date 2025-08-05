@@ -1,5 +1,5 @@
 <?php
-// user_keygen.php
+// mkuser.php
 
 $username = $argv[1] ?? null;
 $password = $argv[2] ?? null;

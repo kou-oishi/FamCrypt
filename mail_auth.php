@@ -3,9 +3,10 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/config/init.php';
 
 // Directory to store temporary tokens
-define('MAIL_AUTH_TMPDIR', __DIR__ . '/tmp_email_changes');
+define('MAIL_AUTH_TMPDIR', __DIR__ . '/tmps/email');
 
 // Ensure tmp dir exists
 if (!is_dir(MAIL_AUTH_TMPDIR)) {
@@ -66,15 +67,15 @@ function mail_auth_send_email(string $to, string $subject, string $body): bool {
     try {
         // SMTP server
         $mail->isSMTP();
-        $mail->Host = 's72.coreserver.jp';
+        $mail->Host = MAILSENDER_HOST;
         $mail->SMTPAuth = true;
-        $mail->Username = 'admin@kou.1835.jp';
-        $mail->Password = 'GK7243qdjves';
+        $mail->Username = MAILSENDER_USER;
+        $mail->Password = MAILSENDER_PASS;
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port = 587;
+        $mail->Port = MAILSENDER_PORT;
 
         // Sender and receiver
-        $mail->setFrom('admin@kou.1835.jp', 'SecureStore');
+        $mail->setFrom(MAILSENDER_ADDR, 'SecureStore');
         $mail->addAddress($to);
 
         // Contents

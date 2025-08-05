@@ -42,7 +42,10 @@ if (!$token) {
                 $aesKey = hash('sha256', $privKeyPem, true);
                 login($username, $aesKey);
                 mail_auth_invalidate_token($token);
-                header("Location: dashboard.php");
+                
+                $redirect = $_SESSION['after_login_redirect'] ?? 'dashboard.php';
+                unset($_SESSION['after_login_redirect']);
+                header("Location: $redirect");
                 exit;
             }
         }
