@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <title>Edit Secure Data for <?=htmlspecialchars($username)?></title>
 
 <!-- Quill CSS -->
-<link href="assets/css/quill.snow.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
 <link href="assets/css/basic-style.css" rel="stylesheet">
 <link href="assets/css/edit-style.css" rel="stylesheet">
 </head>
@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <!-- Quill JS -->
-<script src="assets/js/quill.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
 
 <script>
 // Initialize Quill editor
