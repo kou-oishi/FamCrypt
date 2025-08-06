@@ -7,7 +7,7 @@ $username = $_SESSION['username'];
 $dataDir = __DIR__ . '/data';
 $dataFile = $dataDir . "/{$username}.dat";
 
-$aesKey = get_aes_key();
+$aesKey = get_aes_key(); // = $_SESSION['k_data']
 if ($aesKey === null) {
     header('Location: index.php');
     exit();
@@ -15,7 +15,6 @@ if ($aesKey === null) {
 
 $cipher = 'AES-256-CBC';
 $saveMessage = '';
-$passwordError = '';
 $plaintext = '';
 
 if (!is_dir($dataDir)) {
@@ -49,9 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?>
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
 <meta charset="UTF-8" />
 <title>Edit Secure Data for <?=htmlspecialchars($username)?></title>
@@ -71,16 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="message"><?=htmlspecialchars($saveMessage)?></div>
     <?php endif; ?>
 
-    <?php if ($passwordError): ?>
-        <div class="error"><?=htmlspecialchars($passwordError)?></div>
-    <?php endif; ?>
-
     <form method="POST" id="editForm">
         <!-- Hidden input for editor HTML -->
         <input type="hidden" name="new_text" id="hiddenInput">
 
         <!-- Quill editor container -->
-        <div id="editor-container"><?= $plaintext ?></div>
+        <div id="editor-container"><?= htmlspecialchars($plaintext, ENT_QUOTES | ENT_SUBSTITUTE) ?></div>
 
         <br>
         <ul class="menu">
@@ -89,13 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </ul>
     </form>
 
-    
-
 </div>
 
 <!-- Quill JS -->
 <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
-
 <script>
 // Initialize Quill editor
 var quill = new Quill('#editor-container', {
@@ -104,8 +95,7 @@ var quill = new Quill('#editor-container', {
             [{ header: [1, 2, 3, false] }],
             ['bold', 'italic', 'underline'],
             [{ list: 'ordered' }, { list: 'bullet' }],
-            ['link'],
-            // no image button to prevent image insertion
+            ['link']
         ]
     },
     theme: 'snow'

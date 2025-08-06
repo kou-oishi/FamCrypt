@@ -7,11 +7,12 @@ require_once 'mail_auth.php';
 $error = '';
 $message = '';
 
-// Show message if redirected after password change
+// Message after password reset
 if (isset($_GET['msg']) && $_GET['msg'] === 'passwd_changed') {
     $message = 'パスワードが変更されました。再度ログインしてください。';
 }
 
+// Handle POST (login attempt)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
@@ -21,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'ユーザーが見つかりません。';
     } else {
         $userData = json_decode(file_get_contents($userFile), true);
+
         if (!password_verify($password, $userData['password_hash'])) {
             $error = 'パスワードが正しくありません。';
         } else {
@@ -43,7 +45,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 __URL__
 
 このメールに心当たりがない場合は無視してください。
-
 EOD,
                         'expires'     => 600
                     ]);
@@ -57,13 +58,15 @@ EOD,
                     $error = 'エラーが発生しました。';
                 }
             } else {
-                // If URL auth not enabled, login directly
-                $aesKey = hash('sha256', $password, true);
-                login($username, $aesKey);
-                 $redirect = $_SESSION['after_login_redirect'] ?? 'dashboard.php';
-                unset($_SESSION['after_login_redirect']);
-                header("Location: $redirect");
-                exit();
+                // Direct login without email confirmation
+                if (login($username, $password)) {
+                    $redirect = $_SESSION['after_login_redirect'] ?? 'dashboard.php';
+                    unset($_SESSION['after_login_redirect']);
+                    header("Location: $redirect");
+                    exit();
+                } else {
+                    $error = 'ログインに失敗しました（K_data復元失敗など）。';
+                }
             }
         }
     }

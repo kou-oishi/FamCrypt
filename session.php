@@ -1,17 +1,19 @@
 <?php
-// session.php
+// session.php — Session and login handler
 
-// Set session lifetime to 30 minutes
+require_once __DIR__ . '/crypto_utils.php';
+
+// 30-min session
 ini_set('session.gc_maxlifetime', 1800);
 session_set_cookie_params(1800);
 session_start();
 
-// Check if user is logged in
-function is_logged_in() {
-    return isset($_SESSION['username']) && isset($_SESSION['aes_key']);
+// Check if session is valid
+function is_logged_in(): bool {
+    return isset($_SESSION['username']) && isset($_SESSION['k_data']);
 }
 
-// Require login, redirect if not logged in
+// Require login or redirect to index
 function require_login() {
     if (!is_logged_in()) {
         header('Location: index.php');
@@ -19,12 +21,7 @@ function require_login() {
     }
 }
 
-// Get AES key from session
-function get_aes_key() {
-    return $_SESSION['aes_key'] ?? null;
-}
-
-// Log out user and destroy session
+// Logout and destroy session
 function logout() {
     $_SESSION = [];
     if (ini_get("session.use_cookies")) {
@@ -37,33 +34,44 @@ function logout() {
     session_destroy();
 }
 
-// Log in user, decrypt private key and available shares
-function login($username, $aesKey) {
-    $_SESSION['username'] = $username;
-    $_SESSION['aes_key'] = $aesKey;
-
-    $userFile = __DIR__ . "/users/{$username}.json";
-    if (!file_exists($userFile)) return;
-    $userData = json_decode(file_get_contents($userFile), true);
-
-    // Decrypt private key
-    $encKeyRaw = base64_decode($userData['encrypted_private_key']);
-    $ivLength = openssl_cipher_iv_length('AES-256-CBC');
-    $iv = substr($encKeyRaw, 0, $ivLength);
-    $encKey = substr($encKeyRaw, $ivLength);
-    $privateKeyPem = openssl_decrypt($encKey, 'AES-256-CBC', $aesKey, OPENSSL_RAW_DATA, $iv);
-    if (!$privateKeyPem) return;
-
-    $rsaPrivKey = openssl_pkey_get_private($privateKeyPem);
-    if (!$rsaPrivKey) return;
-
-    // Decrypt stored encshares[*] from users/USERNAME.json
-    $_SESSION['my_shares'] = [];
-    foreach ($userData['encshares'] ?? [] as $target => $encB64) {
-        $encShare = base64_decode($encB64);
-        if (openssl_private_decrypt($encShare, $plainShare, $rsaPrivKey)) {
-            $_SESSION['my_shares'][$target] = base64_encode($plainShare);
-        }
+// Perform login with password and restore k_data
+function login(string $username, string $password): bool {
+    $user = load_user($username);
+    if (!$user) {
+        error_log("❌ login: user not found");
+        return false;
     }
-}
 
+    if (!password_verify($password, $user['password_hash'])) {
+        error_log("❌ login: password mismatch");
+        return false;
+    }
+
+    // Derive AES key and decrypt private RSA key
+    $salt = base64_decode($user['password_salt']);
+    $aesKey = derive_key_from_password($password, $salt);
+    $rsaPem = decrypt_with_password($user['password_enc_privkey'], $aesKey);
+    if (!$rsaPem) {
+        error_log("❌ login: failed to decrypt private key");
+        return false;
+    }
+
+    $rsaPriv = openssl_pkey_get_private($rsaPem);
+    if (!$rsaPriv) {
+        error_log("❌ login: invalid RSA private key");
+        return false;
+    }
+
+    $k_data = recover_kdata_from_self_shares_with_rsa($user, $rsaPriv);
+    if (!$k_data) {
+        error_log("❌ login: failed to recover k_data from self_shares");
+        return false;
+    }
+
+    // Set session variables
+    $_SESSION['username'] = $username;
+    $_SESSION['k_data'] = $k_data;
+    $_SESSION['my_shares'] = decrypt_encshares($user, $rsaPriv); // encshares[*] are base64(RSA-enc)
+
+    return true;
+}
