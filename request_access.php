@@ -37,18 +37,18 @@ foreach ($users as $targetCandidate) {
     $data = json_decode(file_get_contents($requestFile), true);
     if (!isset($data['created_at'])) continue;
 
-    $age = time() - $data['created_at'];
-
-    if ($age > 86400) {
-        // Delete expired request file
-        unlink($requestFile);
-        $error .= "以前の「{$targetCandidate}」に対する開示要求は、必要な認証を得られなかったため破棄されました。<br>";
-    } else {
-        $approvedCount = count($data['approvals'] ?? []);
-        if ($approvedCount == $t_required){
-            $success     .= "「{$targetCandidate}」に対する開示リクエストが承認済みです。<br>ダッシュボードから開示情報をご覧ください。<br>";
-        }
-        else {
+    $triggered = $data['triggered'] ?? false;
+    if ($triggered){
+        $success     .= "「{$targetCandidate}」に対する開示リクエストが承認済みです。<br>ダッシュボードから開示情報をご覧ください。<br>";
+    }
+    else{
+        $age = time() - $data['created_at'];
+        if ($age > 86400) {
+            // Delete expired request file
+            unlink($requestFile);
+            $error .= "以前の「{$targetCandidate}」に対する開示要求は、必要な認証を得られなかったため破棄されました。<br>";
+        } else {
+            $approvedCount = count($data['approvals'] ?? []);            
             $infoMessage .= "既に「{$targetCandidate}」の開示リクエスト中です。（{$t_required}人中{$approvedCount}人が承認済み）。<br>";
         }
     }
