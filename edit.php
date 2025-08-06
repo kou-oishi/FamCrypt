@@ -20,7 +20,7 @@ $plaintext = '';
 
 if (!is_dir($dataDir)) {
     if (!mkdir($dataDir, 0750, true)) {
-        die("<h1 style='color:red;'>Error: Cannot create data directory. Please contact administrator.</h1>");
+        die("<h1 style='color:red;'>エラー: ファイル保存用の領域が作成できません。管理者にご連絡ください。</h1>");
     }
 }
 
@@ -33,11 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $saveResult = file_put_contents($dataFile, base64_encode($newIv . $encryptedText));
     if ($saveResult === false) {
-        die("<h1 style='color:red;'>Error: Cannot write data file. Please contact administrator.</h1>");
+        die("<h1 style='color:red;'>エラー: ファイルに書き込みできません。管理者にご連絡ください。</h1>");
     }
 
     $plaintext = $newText;
-    $saveMessage = "Data saved successfully.";
+    $saveMessage = "保存しました。";
 } else {
     // Load and decrypt existing data
     if (file_exists($dataFile)) {
@@ -67,11 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <h2>Edit Secure Data for <?=htmlspecialchars($username)?></h2>
 
-    <?php if (!empty($saveMessage)): ?>
+    <?php if ($saveMessage): ?>
         <div class="message"><?=htmlspecialchars($saveMessage)?></div>
     <?php endif; ?>
 
-    <?php if (!empty($passwordError)): ?>
+    <?php if ($passwordError): ?>
         <div class="error"><?=htmlspecialchars($passwordError)?></div>
     <?php endif; ?>
 
@@ -83,10 +83,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div id="editor-container"><?= $plaintext ?></div>
 
         <br>
-        <button type="submit" class="menu-link">Save</button>
+        <ul class="menu">
+            <li><button type="submit" class="menu-link">保存する</button></li>
+            <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+        </ul>
     </form>
 
-    <p><a href="dashboard.php" class="back-link">Back to Dashboard</a></p>
+    
 
 </div>
 
