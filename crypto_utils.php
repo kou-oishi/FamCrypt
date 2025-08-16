@@ -169,8 +169,10 @@ function recover_kdata_from_self_shares_with_rsa(array $userData, $rsaPrivKey): 
 }
 
 /**
- * Encrypt user's Quill HTML with K_data and save to data/{username}.dat as base64(IV||CT).
- * Returns true on success.
+ * Encrypt user's HTML (may include image data URLs) with K_data and save as binary:
+ * File format: [IV (len)] || [CIPHERTEXT]
+ * - IV length = openssl_cipher_iv_length('AES-256-CBC')
+ * Backward-compat: older base64(IV||CT) files will still be readable by decrypt_user_data().
  */
 function encrypt_user_data(string $username, string $k_data, string $plaintext): bool {
     $cipher = 'AES-256-CBC';
@@ -178,27 +180,37 @@ function encrypt_user_data(string $username, string $k_data, string $plaintext):
     $iv     = random_bytes($ivlen);
     $ct     = openssl_encrypt($plaintext, $cipher, $k_data, OPENSSL_RAW_DATA, $iv);
     if ($ct === false) return false;
-    $blob   = base64_encode($iv . $ct);
+    $blob   = $iv . $ct;
     $path   = __DIR__ . "/data/{$username}.dat";
-    return file_put_contents($path, $blob) !== false;
+    return file_put_contents($path, $blob) !== false; // write raw binary
 }
 
 /**
- * Decrypt user's Quill HTML from data/{username}.dat using K_data.
- * Returns plaintext string or null when not found/decryption failure.
+ * Decrypt user's data from data/{username}.dat using K_data (binary or legacy base64).
+ * - Supports both raw binary (IV||CT) and legacy base64(IV||CT).
+ * Returns plaintext string or null on failure.
  */
 function decrypt_user_data(string $username, string $k_data): ?string {
     $path = __DIR__ . "/data/{$username}.dat";
     if (!file_exists($path)) return null;
-    $raw = base64_decode(file_get_contents($path));
+    $raw = file_get_contents($path);
     if ($raw === false) return null;
 
     $cipher = 'AES-256-CBC';
     $ivlen  = openssl_cipher_iv_length($cipher);
-    if (strlen($raw) < $ivlen) return null;
 
-    $iv = substr($raw, 0, $ivlen);
-    $ct = substr($raw, $ivlen);
+    // Detect legacy base64 vs raw binary
+    $buf = $raw;
+    $maybe_b64 = (strpos($raw, "\0") === false) && preg_match('/^[A-Za-z0-9+\/=\r\n]+$/', $raw);
+    if ($maybe_b64) {
+        $decoded = base64_decode($raw, true);
+        if ($decoded !== false) $buf = $decoded;
+    }
+
+    if (strlen($buf) < $ivlen) return null;
+    $iv = substr($buf, 0, $ivlen);
+    $ct = substr($buf, $ivlen);
+
     $pt = openssl_decrypt($ct, $cipher, $k_data, OPENSSL_RAW_DATA, $iv);
     return ($pt === false) ? null : $pt;
 }
@@ -276,3 +288,101 @@ function prepare_login_materials(string $username, string $password): ?array {
     return ['user' => $user, 'rsa_priv_pem' => $pem, 'k_data' => $k];
 }
 
+
+/**
+ * Create an encrypted backup blob from HTML using a user-provided password.
+ * Format:
+ *  MAGIC(4="SSEB") | VER(1=0x01) | salt_hash(16) | pw_hash(32) |
+ *  salt_enc(16) | iv(16) | salt_hmac(16) | ct_len(4 big-endian) | ciphertext | hmac(32)
+ * - pw_hash = PBKDF2-SHA256(password, salt_hash, 100k, 32B)  // for password matching
+ * - enc_key = PBKDF2-SHA256(password, salt_enc, 200k, 32B)
+ * - hmac_key = PBKDF2-SHA256(password, salt_hmac, 150k, 32B)
+ * - hmac covers: VER..ciphertext (everything except MAGIC and HMAC)
+ * Returns raw binary string on success, or null on failure.
+ */
+function secure_backup_create(string $html, string $password): ?string {
+    $MAGIC = "SSEB";
+    $VER   = chr(0x01);
+
+    $salt_hash = random_bytes(16);
+    $pw_hash   = hash_pbkdf2('sha256', $password, $salt_hash, 100000, 32, true);
+
+    $salt_enc  = random_bytes(16);
+    $enc_key   = hash_pbkdf2('sha256', $password, $salt_enc, 200000, 32, true);
+
+    $ivlen = openssl_cipher_iv_length('AES-256-CBC');
+    $iv    = random_bytes($ivlen);
+
+    $ct = openssl_encrypt($html, 'AES-256-CBC', $enc_key, OPENSSL_RAW_DATA, $iv);
+    if ($ct === false) return null;
+
+    $salt_hmac = random_bytes(16);
+    $hmac_key  = hash_pbkdf2('sha256', $password, $salt_hmac, 150000, 32, true);
+
+    $ct_len_be = pack('N', strlen($ct));
+    $payload   = $VER . $salt_hash . $pw_hash . $salt_enc . $iv . $salt_hmac . $ct_len_be . $ct;
+    $hmac      = hash_hmac('sha256', $payload, $hmac_key, true);
+
+    return $MAGIC . $payload . $hmac;
+}
+
+/**
+ * Decrypt an encrypted backup blob with the given password.
+ * Verifies pw_hash and HMAC before decryption.
+ * Returns ['ok'=>true, 'html'=>string] on success,
+ *         ['ok'=>false, 'error'=>string] on failure.
+ */
+function secure_backup_decrypt(string $blob, string $password): array {
+    $min = 4 + 1 + 16 + 32 + 16 + 16 + 16 + 4 + 32; // MAGIC..+ HMAC (without ciphertext)
+    if (strlen($blob) < $min) {
+        return ['ok'=>false, 'error'=>'invalid_length'];
+    }
+
+    $off = 0;
+    $magic = substr($blob, $off, 4); $off += 4;
+    if ($magic !== "SSEB") return ['ok'=>false, 'error'=>'bad_magic'];
+
+    $ver = substr($blob, $off, 1); $off += 1;
+    if ($ver !== chr(0x01)) return ['ok'=>false, 'error'=>'bad_version'];
+
+    $salt_hash = substr($blob, $off, 16); $off += 16;
+    $pw_hash   = substr($blob, $off, 32); $off += 32;
+    $salt_enc  = substr($blob, $off, 16); $off += 16;
+    $iv        = substr($blob, $off, 16); $off += 16;
+    $salt_hmac = substr($blob, $off, 16); $off += 16;
+
+    $len_be    = substr($blob, $off, 4); $off += 4;
+    $arr = unpack('Nlen', $len_be);
+    $ct_len = $arr['len'] ?? 0;
+
+    $remain = strlen($blob) - $off;
+    if ($remain < $ct_len + 32) {
+        return ['ok'=>false, 'error'=>'invalid_lengths'];
+    }
+
+    $ct   = substr($blob, $off, $ct_len); $off += $ct_len;
+    $hmac = substr($blob, $off, 32);
+
+    // Verify pw_hash
+    $calc_pw_hash = hash_pbkdf2('sha256', $password, $salt_hash, 100000, 32, true);
+    if (!hash_equals($pw_hash, $calc_pw_hash)) {
+        return ['ok'=>false, 'error'=>'password_mismatch'];
+    }
+
+    // Verify HMAC
+    $hmac_key = hash_pbkdf2('sha256', $password, $salt_hmac, 150000, 32, true);
+    $payload  = chr(0x01) . $salt_hash . $pw_hash . $salt_enc . $iv . $salt_hmac . $len_be . $ct;
+    $calc_mac = hash_hmac('sha256', $payload, $hmac_key, true);
+    if (!hash_equals($hmac, $calc_mac)) {
+        return ['ok'=>false, 'error'=>'hmac_mismatch'];
+    }
+
+    // Decrypt
+    $enc_key = hash_pbkdf2('sha256', $password, $salt_enc, 200000, 32, true);
+    $pt = openssl_decrypt($ct, 'AES-256-CBC', $enc_key, OPENSSL_RAW_DATA, $iv);
+    if ($pt === false) {
+        return ['ok'=>false, 'error'=>'decrypt_failed'];
+    }
+
+    return ['ok'=>true, 'html'=>$pt];
+}
