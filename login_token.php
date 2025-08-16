@@ -1,74 +1,58 @@
 <?php
-// login_token.php — confirm login via emailed token
-require_once 'session.php';
-require_once 'mail_auth.php';
+// login_token.php — confirm login via emailed token (modern flow)
+// UI strings: Japanese; Comments: English only
+
+require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/mail_auth.php';
 
 $error = '';
 
+// Read token from GET
 $token = $_GET['token'] ?? '';
 if (!$token) {
-    $error = "Missing token.";
+    $error = "トークンが指定されていません。";
 } else {
-    $data = mail_auth_validate_token($token, 600); // 10 minutes
+    // Validate token (default 10 minutes)
+    $data = mail_auth_validate_token($token, 600);
     if (!$data || !isset($data['username'], $data['password'])) {
-        $error = "Invalid or expired token.";
+        $error = "トークンが無効、または有効期限が切れています。";
     } else {
-        $username = $data['username'];
-        $password = $data['password'];
+        $username = (string)$data['username'];
+        $password = (string)$data['password'];
 
-        $userFile = __DIR__ . "/users/{$username}.json";
-        if (!file_exists($userFile)) {
-            $error = "User not found.";
+        // Use the unified login() which:
+        // - verifies password hash,
+        // - decrypts RSA private key with password+salt,
+        // - reconstructs K_data from self_shares (RSA),
+        // - populates $_SESSION.
+        if (login($username, $password)) {
+            // Invalidate token after successful login to prevent reuse
+            mail_auth_invalidate_token($token);
+
+            // Redirect to next page
+            $redirect = $_SESSION['after_login_redirect'] ?? 'dashboard.php';
+            unset($_SESSION['after_login_redirect']);
+            header("Location: {$redirect}");
+            exit;
         } else {
-            $userData = json_decode(file_get_contents($userFile), true);
-
-            $encPrivKeyB64 = $userData['encrypted_private_key'];
-            $encPrivKeyRaw = base64_decode($encPrivKeyB64);
-            $ivLength = openssl_cipher_iv_length('AES-256-CBC');
-            $iv = substr($encPrivKeyRaw, 0, $ivLength);
-            $encPrivKey = substr($encPrivKeyRaw, $ivLength);
-
-            $privKeyPem = openssl_decrypt(
-                $encPrivKey,
-                'AES-256-CBC',
-                hash('sha256', $password, true),
-                OPENSSL_RAW_DATA,
-                $iv
-            );
-
-            if ($privKeyPem === false) {
-                $error = "Failed to decrypt private key.";
-            } else {
-                $aesKey = hash('sha256', $privKeyPem, true);
-                login($username, $aesKey);
-                mail_auth_invalidate_token($token);
-                
-                $redirect = $_SESSION['after_login_redirect'] ?? 'dashboard.php';
-                unset($_SESSION['after_login_redirect']);
-                header("Location: $redirect");
-                exit;
-            }
+            // Login failed due to password/K_data reconstruction, etc.
+            $error = "ログインに失敗しました（パスワードまたはK_data復元の問題）。";
         }
     }
 }
-
 ?>
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
     <meta charset="UTF-8" />
-    <title>Login Error</title>
+    <title>ログインエラー</title>
     <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
-
 <div class="container">
-    <h2>Login Error</h2>
-
-    <p class="error"><?=htmlspecialchars($error)?></p>
-    <p><a href="index.php" class="back-link">Back to Login</a></p>
+    <h2>ログインエラー</h2>
+    <p class="error"><?= htmlspecialchars($error) ?></p>
+    <p><a href="index.php" class="back-link">ログイン画面へ戻る</a></p>
 </div>
-
 </body>
 </html>
