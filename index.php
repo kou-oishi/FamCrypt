@@ -4,6 +4,8 @@ require_once 'session.php';
 require_once 'config_utils.php';
 require_once 'mail_auth.php';
 
+$systemName = SYSTEM_NAME;
+
 $error = '';
 $message = '';
 
@@ -35,18 +37,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ],
                         'recipient'   => $userData['email'],
                         'target_file' => 'login_token.php',
-                        'subject'     => 'ログイン確認',
+                        'subject'     => "[" . SYSTEM_NAME . "] ログイン承認",
                         'body'        => <<<EOD
 {$username}さん、
 
-ログインを試みました。
+{$systemName} へログインを試みました。
 以下のリンクをクリックしてログインを完了してください：
 
 __URL__
 
 このメールに心当たりがない場合は無視してください。
 EOD,
-                        'expires'     => 600
+                        'expires'     => 600 // Expire in 10 mins
                     ]);
 
                     if ($success) {
@@ -77,13 +79,13 @@ EOD,
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>ログイン - SecureStore</title>
+<title>ログイン - <?= htmlspecialchars($systemName) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
 <body>
 
 <div class="container">
-    <h2>ログイン</h2>
+    <h2><?= htmlspecialchars($systemName) ?> へログイン</h2>
 
     <?php if (!empty($message)): ?>
         <div class="message"><?= htmlspecialchars($message) ?></div>

@@ -36,20 +36,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ],
                 'recipient'   => $newEmail,
                 'target_file' => 'chg_mail_confirm.php',
-                'subject'     => 'Confirm your email change request',
+                'subject'     => "[" . SYSTEM_NAME . "] メールアドレス変更の承認",
                 'body'        => <<<EOD
-Hello {$username},
+{$username}さん、
 
-You requested to change your email address for your account.
-
-Please click the link below to confirm this change:
+メールアドレスの変更リクエストを受け付けました。
+以下のリンクをクリックして変更を完了してください。
 
 __URL__
 
-If you did not request this change, please ignore this email.
-
-Regards,
-SecureStore Team
+このメールに心当たりがない場合は無視してください。
 EOD,
                 'expires'     => 3600  // 1 hour expiration
             ]);

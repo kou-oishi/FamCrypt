@@ -126,6 +126,7 @@ function auto_mail_send(array $options): bool {
         throw new InvalidArgumentException("The email body template must include the '__URL__' placeholder.");
     }
     $bodyWithUrl = str_replace('__URL__', $confirmUrl, $options['body']);
+    $bodyWithUrl .= "\n\nこの送信アドレスへの直接返信は無効です。\n" . SYSTEM_NAME;
 
     // Send email
     return mail_auth_send_email($options['recipient'], $options['subject'], $bodyWithUrl);
