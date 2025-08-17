@@ -1,7 +1,7 @@
 <?php
 // index.php — login page
 require_once 'session.php';
-require_once 'config.php';
+require_once 'config_utils.php';
 require_once 'mail_auth.php';
 
 $error = '';

@@ -11,7 +11,6 @@
 require_once 'session.php';
 require_login();
 
-require_once 'config.php';
 require_once 'config_utils.php';
 require_once 'mail_auth.php';
 require_once 'request_utils.php';
