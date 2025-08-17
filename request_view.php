@@ -8,7 +8,7 @@ require_once __DIR__ . '/session.php';
 require_login();
 
 require_once __DIR__ . '/config.php';
-require_once __DIR__ . '/config_util.php';
+require_once __DIR__ . '/config_utils.php';
 require_once __DIR__ . '/request_utils.php';
 require_once __DIR__ . '/crypto_utils.php';
 

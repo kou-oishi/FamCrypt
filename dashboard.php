@@ -4,7 +4,7 @@ require_once 'session.php';
 require_login();
 
 require_once 'config.php';
-require_once 'config_util.php';
+require_once 'config_utils.php';
 require_once 'request_utils.php';
 
 $username     = $_SESSION['username'];
@@ -65,7 +65,7 @@ if (is_dir($requestDir)) {
 </head>
 <body>
 <div class="container">
-    <h2>ようこそ、<?= htmlspecialchars($username) ?></h2>
+    <h2><?= htmlspecialchars($username) ?> のダッシュボード</h2>
     <p class="email">あなたのメールアドレス：<?= htmlspecialchars($email) ?></p>
 
     <ul class="menu">
@@ -75,6 +75,7 @@ if (is_dir($requestDir)) {
         <li><a href="request_access.php">メンバの情報を開示リクエストする</a></li>
 
         <?php if (!empty($viewableTargets)): ?>
+            <br>
             <?php foreach ($viewableTargets as $t): ?>
                 <li>
                     <form method="GET" action="request_view.php" style="display:inline;">
@@ -85,6 +86,7 @@ if (is_dir($requestDir)) {
                     </form>
                 </li>
             <?php endforeach; ?>
+            <br>
         <?php endif; ?>
 
         <li style="margin-top:1rem;"><a href="logout.php">ログアウト</a></li>

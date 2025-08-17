@@ -1,5 +1,5 @@
 <?php
-// config_util.php — Tiny helpers to read/write config.php for share parameters.
+// config_utils.php — Tiny helpers to read/write config.php for share parameters.
 // - Keep config.php as define-only (no logic).
 // - Other scripts should include this file to read SHARE_N / SHARE_T.
 // - reset_shamir.php will call update_config_defines() to persist n/t.

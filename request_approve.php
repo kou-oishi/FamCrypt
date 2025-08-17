@@ -6,7 +6,7 @@
 require_once 'session.php';
 require_once 'mail_auth.php';
 require_once 'config.php';
-require_once 'config_util.php';
+require_once 'config_utils.php';
 require_once 'request_utils.php';
 
 $REQUEST_TTL = 86400;
