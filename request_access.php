@@ -18,7 +18,7 @@ require_once 'request_utils.php';
 $username    = $_SESSION['username'];
 $userDir     = __DIR__ . '/users/';
 $requestDir  = request_dir();
-$REQUEST_TTL = 86400; // seconds; used only to decide "active" vs "expired" here
+$requestTTL  = (int) (REQUEST_TTL * 3600.0); // seconds; used only to decide "active" vs "expired" here
 $t_required  = get_share_t() ?? 2;
 
 if (!is_dir($requestDir)) {
@@ -51,12 +51,11 @@ foreach ($users as $targetCandidate) {
     $sharesCount = isset($req['shares']) && is_array($req['shares']) ? count($req['shares']) : 0;
     $triggered   = !empty($req['triggered']) || ($sharesCount >= $t_required);
     
-
     if ($triggered) {
         $triggeredTargets[$targetCandidate] = true;
         $success .= "「{$initiator}」による「{$targetCandidate}」の開示リクエストは成立済みです。ダッシュボードから閲覧できます。<br>";
     } else {
-        if ($age <= $REQUEST_TTL) {
+        if ($age <= $requestTTL) {
             $activeTargets[$targetCandidate] = true;
             $infoMessage .= "「{$initiator}」による「{$targetCandidate}」の開示リクエスト進行中（承認が最低限必要な{$t_required}人中、{$sharesCount}人が承認済み。）。<br>";
         } else {
@@ -86,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $sharesCount = isset($req['shares']) && is_array($req['shares']) ? count($req['shares']) : 0;
         $isTriggered = !empty($req['triggered']) || ($sharesCount >= $t_required);
-        $isActive    = !$isTriggered && ($req && $age <= $REQUEST_TTL);
+        $isActive    = !$isTriggered && ($req && $age <= $requestTTL);
 
         // If active and not forced, do NOT reset; show info and return
         if ($isActive && !$forceReset) {
@@ -94,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          .  "再リクエストする場合は、確認ダイアログでリセットを承認してください。<br>";
         } else {
             // Create fresh if: (no file) OR (expired) OR (forced reset), else reuse (triggered)
-            if (!$req || ($req && !$isTriggered && $age > $REQUEST_TTL) || ($isActive && $forceReset)) {
+            if (!$req || ($req && !$isTriggered && $age > $requestTTL) || ($isActive && $forceReset)) {
                 $req = [
                     'target'       => $target,
                     'initiator'    => $username,
@@ -144,6 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'approver' => $other,
                             'target'   => $target,
                         ],
+                        'expires'     => $requestTTL,
                         'recipient'   => $email,
                         'target_file' => 'request_approve.php',
                         'subject'     => "[" . SYSTEM_NAME . "] 「{$target}」さんの情報開示の承認依頼",
@@ -157,8 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 __URL__
 
 このメールに心当たりがない場合は無視してください。
-EOD,
-                        'expires'     => 3600  // 1 hour expiration
+EOD
                     ]);
                 }
 

@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'username'   => $username,
                     'new_email'  => $newEmail
                 ],
+                'expires'     => 3600,  // 1 hour expiration
                 'recipient'   => $newEmail,
                 'target_file' => 'chg_mail_confirm.php',
                 'subject'     => "[" . SYSTEM_NAME . "] メールアドレス変更の承認",
@@ -46,8 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 __URL__
 
 このメールに心当たりがない場合は無視してください。
-EOD,
-                'expires'     => 3600  // 1 hour expiration
+EOD
             ]);
 
             if ($success) {

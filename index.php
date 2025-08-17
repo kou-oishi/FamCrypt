@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'username' => $username,
                             'password' => $password
                         ],
+                        'expires'     => 600, // Expire in 10 mins
                         'recipient'   => $userData['email'],
                         'target_file' => 'login_token.php',
                         'subject'     => "[" . SYSTEM_NAME . "] ログイン承認",
@@ -47,8 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 __URL__
 
 このメールに心当たりがない場合は無視してください。
-EOD,
-                        'expires'     => 600 // Expire in 10 mins
+EOD
                     ]);
 
                     if ($success) {

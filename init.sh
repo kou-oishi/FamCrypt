@@ -12,6 +12,9 @@ define('SYSTEM_NAME', 'FamCrypt');
 # Use authentification with a hashed URL sent to email address
 define('USE_URL_AUTH', false);
 
+# The expiry lifetime of requesting user's encrypted data in hours
+define('REQUEST_TTL', 24);
+
 # SMPT information of the mail server
 define('MAILSENDER_ADDR', 'xyz@xxxxxxxxxxx.jp');
 define('MAILSENDER_HOST', 'xxxxxxxxxxx.jp');
