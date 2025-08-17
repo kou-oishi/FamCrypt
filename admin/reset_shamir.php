@@ -9,8 +9,10 @@
 // - Deprecated fields (e.g., encshares_password) are removed.
 // NOTE: This script does NOT re-encrypt existing user data files.
 
-require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../crypto_utils.php';
+require_once __DIR__ . '/../config_util.php';
+
+require_once __DIR__ . '/../vendor/autoload.php';
 use Unitpay\Shamir\Shamir;
 
 // --- Load users
@@ -95,6 +97,16 @@ foreach ($names as $name) {
     unset($users[$name]['encshares_password']); // deprecated: ensure removed
     $ok = save_user($name, $users[$name]);
     if (!$ok) echo "Failed to save {$name}.json\n"; else echo "Updated {$name}.json\n";
+}
+
+$okCfg = update_config_defines([
+    'SHARE_N' => $n,
+    'SHARE_T' => $t,
+]);
+if ($okCfg) {
+    echo "config.php updated: SHARE_N={$n}, SHARE_T={$t}\n";
+} else {
+    fwrite(STDERR, "Failed to update config.php with SHARE_N/SHARE_T\n");
 }
 
 echo "Done.\n";

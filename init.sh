@@ -18,6 +18,8 @@ define('MAILSENDER_HOST', 'xxxxxxxxxxx.jp');
 define('MAILSENDER_USER', 'xyz');
 define('MAILSENDER_PASS', 'passwd');
 define('MAILSENDER_PORT',  587);
+
+# The variables below are added and used by the system. Do not change.
 EOF
 
 
