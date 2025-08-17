@@ -2,7 +2,7 @@
 // request_access.php — issue a request to open another user's data
 require_once 'session.php';
 require_login();
-require_once 'config/init.php';
+require_once 'config.php';
 require_once 'mail_auth.php';
 
 $username = $_SESSION['username'];
