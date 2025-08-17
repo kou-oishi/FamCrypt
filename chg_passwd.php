@@ -121,10 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <ul class="menu">
             <li><button type="submit" class="menu-link">パスワードを変更する</button></li>
+            <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
         </ul>
     </form>
-
-    <p><a href="dashboard.php" class="back-link">ダッシュボードに戻る</a></p>
 </div>
 </body>
 </html>

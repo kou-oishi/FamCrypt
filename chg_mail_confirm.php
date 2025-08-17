@@ -39,12 +39,12 @@ if (!$token) {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Email Change Confirmation</title>
+<title>メールアドレス変更の承認</title>
 <link href="assets/css/edit-style.css" rel="stylesheet" />
 </head>
 <body>
 
-<h2>Email Change Confirmation</h2>
+<h2>メールアドレス変更を承認しました。</h2>
 
 <?php if ($error): ?>
     <div class="error"><?=htmlspecialchars($error)?></div>
@@ -52,7 +52,9 @@ if (!$token) {
     <div class="message"><?=htmlspecialchars($message)?></div>
 <?php endif; ?>
 
-<p><a href="dashboard.php">Back to Dashboard</a></p>
+<ul class="menu">
+    <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+</ul>
 
 </body>
 </html>

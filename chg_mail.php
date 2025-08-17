@@ -7,7 +7,10 @@ require_once 'mail_auth.php';
 $username = $_SESSION['username'];
 $userFile = __DIR__ . "/users/{$username}.json";
 
-if (!file_exists($userFile)) {
+if (file_exists($userFile)) {
+    $userData = json_decode(file_get_contents($userFile), true);
+    if (!empty($userData['email'])) $email = $userData['email'];
+} else {
     die("User data not found.");
 }
 
@@ -73,8 +76,9 @@ EOD,
 <body>
 
 <div class="container">
-    <h2>Change Email Address for <?=htmlspecialchars($username)?></h2>
-
+    <h2><?=htmlspecialchars($username)?>のメールアドレスを更新する。</h2>
+    <p class="email">あなたのメールアドレス：<?= htmlspecialchars($email) ?></p>
+    
     <?php if ($error): ?>
         <div class="error"><?=htmlspecialchars($error)?></div>
     <?php endif; ?>
@@ -83,15 +87,14 @@ EOD,
     <?php endif; ?>
 
     <form method="POST" class="form">
-        <label for="new_email" class="form-label">New Email</label>
+        <label for="new_email" class="form-label">新しいメールアドレス</label>
         <input id="new_email" type="email" name="new_email" class="form-input" required>
 
         <ul class="menu">
-            <li><button type="submit" class="menu-link">Send Confirmation Email</button></li>
+            <li><button type="submit" class="menu-link">このアドレスに承認リンクを送信する</button></li>
+            <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
         </ul>
     </form>
-
-    <p><a href="dashboard.php" class="back-link">Back to Dashboard</a></p>
 </div>
 
 </body>
