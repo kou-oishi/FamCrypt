@@ -269,6 +269,39 @@ function reconstruct_own_kdata(array $userData, $rsaPrivKey): ?string {
 }
 
 /**
+ * Reconstruct binary K_data (32 bytes) from an array of hex shares.
+ * - $hexShares: array of share strings (hex). Order doesn't matter; they will be reindexed.
+ * - Returns 32-byte binary key on success, or null on failure.
+ */
+function reconstruct_kdata_from_hex_shares(array $hexShares): ?string {
+    $clean = [];
+    foreach ($hexShares as $h) {
+        if (!is_string($h) || $h === '') continue;
+        $h = strtolower(trim($h));
+        if (!ctype_xdigit($h) || (strlen($h) % 2 !== 0)) {
+            error_log("reconstruct_kdata_from_hex_shares: invalid hex share skipped");
+            continue;
+        }
+        $clean[] = $h;
+    }
+    if (count($clean) === 0) {
+        error_log("reconstruct_kdata_from_hex_shares: no valid shares");
+        return null;
+    }
+    $shares0 = array_values($clean);
+    try {
+        $hexK = Unitpay\Shamir\Shamir::reconstruct($shares0);
+        if (!is_string($hexK) || $hexK === '') return null;
+        $bin = @hex2bin($hexK);
+        if ($bin === false || strlen($bin) !== 32) return null;
+        return $bin;
+    } catch (Throwable $e) {
+        error_log("reconstruct_kdata_from_hex_shares: " . $e->getMessage());
+        return null;
+    }
+}
+
+/**
  * Convenience: load user, unlock RSA private key, and reconstruct K_data in one call.
  * Returns ['user' => array, 'rsa_priv_pem' => string, 'k_data' => string(binary)] or null.
  */

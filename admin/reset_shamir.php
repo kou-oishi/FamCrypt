@@ -11,7 +11,6 @@
 
 require_once __DIR__ . '/../crypto_utils.php';
 require_once __DIR__ . '/../config_util.php';
-
 require_once __DIR__ . '/../vendor/autoload.php';
 use Unitpay\Shamir\Shamir;
 
