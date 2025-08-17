@@ -7,15 +7,24 @@
 //   encrypted with O's RSA public key (base64 of RSA ciphertext).
 // - For the target T: also create self_shares[T] as t-of-t, encrypted with T's RSA public key.
 // - Deprecated fields (e.g., encshares_password) are removed.
-// NOTE: This script does NOT re-encrypt existing user data files.
+// - Additionally (as requested):
+//   - Recreate data/{user}.dat as an empty encrypted file using the NEW K_data[T].
+//   - Purge all files under tmps/request/ (clear disclosure requests).
 
 require_once __DIR__ . '/../crypto_utils.php';
 require_once __DIR__ . '/../config_util.php';
+
 require_once __DIR__ . '/../vendor/autoload.php';
 use Unitpay\Shamir\Shamir;
 
-// --- Load users
-$usersDir = __DIR__ . '/../users/';
+// --- Ensure directories exist (best-effort) ---
+$dataDir    = __DIR__ . '/../data/';
+$requestDir = __DIR__ . '/../tmps/request/';
+if (!is_dir($dataDir))    @mkdir($dataDir,    0750, true);
+if (!is_dir($requestDir)) @mkdir($requestDir, 0700, true);
+
+// --- Load users ---
+$usersDir  = __DIR__ . '/../users/';
 $userFiles = glob($usersDir . '*.json');
 $users = [];
 foreach ($userFiles as $file) {
@@ -30,7 +39,7 @@ if ($n < 2) {
     exit(1);
 }
 
-// --- Determine threshold t
+// --- Determine threshold t ---
 $t = null;
 foreach ($argv as $arg) {
     if (preg_match('/^--threshold=(\d+)$/', $arg, $m)) {
@@ -40,23 +49,21 @@ foreach ($argv as $arg) {
 if ($t === null) $t = max(2, $n - 1);
 echo "Generating shares with n=$n, t=$t\n";
 
-// --- For each target T, create K_data[T], split, and distribute
+// --- For each target T: create K_data[T], split, distribute, and recreate data/T.dat ---
 foreach ($names as $tIdx => $target) {
     $kData = random_bytes(32);             // 32 bytes AES-256 key
     $hexK  = bin2hex($kData);
-    $shares = Shamir::split($hexK, $n, $t); // owner-indexed shares
+    $shares = Shamir::split($hexK, $n, $t); // textual shares (hex-looking strings)
 
     // 1) encshares[T] for every owner O (RSA with O's public key)
     foreach ($names as $oIdx => $owner) {
-        if ($owner === $target) {
-            // Skip writing encshares[target] into target's own JSON
-            continue;
-        }
+        if ($owner === $target) continue; // do not store encshares[target] into target's own JSON
+
         $ownerData = $users[$owner];
         $pub = openssl_pkey_get_public($ownerData['public_key']);
         if (!$pub) { echo "Skip {$owner}: invalid public key\n"; continue; }
 
-        $shareForOwner = $shares[$oIdx]; // hex string
+        $shareForOwner = $shares[$oIdx]; // textual share string
         if (!openssl_public_encrypt($shareForOwner, $enc, $pub)) {
             echo "Encrypt failed: owner={$owner}, target={$target}\n";
             continue;
@@ -73,7 +80,7 @@ foreach ($names as $tIdx => $target) {
     $targetData = $users[$target];
     $tpub = openssl_pkey_get_public($targetData['public_key']);
     if ($tpub) {
-        $selfHex = Shamir::split($hexK, $t, $t);
+        $selfHex = Shamir::split($hexK, $t, $t); // textual shares
         $encSelf = [];
         foreach ($selfHex as $s) {
             if (openssl_public_encrypt($s, $enc, $tpub)) {
@@ -88,16 +95,26 @@ foreach ($names as $tIdx => $target) {
         echo "Skip self_shares for {$target}: bad public key\n";
     }
 
+    // 3) Recreate data/{target}.dat with EMPTY content encrypted by NEW K_data[T]
+    $dataPath = $dataDir . $target . '.dat';
+    if (file_exists($dataPath)) @unlink($dataPath); // ensure reset
+    if (!encrypt_user_data($target, $kData, '')) {
+        echo "Failed to reset data for {$target}\n";
+    } else {
+        echo "Reset data for {$target}\n";
+    }
+
     echo "Prepared K_data and shares for target {$target}\n";
 }
 
-// --- Save users (and remove deprecated fields)
+// --- Save users (and remove deprecated fields) ---
 foreach ($names as $name) {
-    unset($users[$name]['encshares_password']); // deprecated: ensure removed
+    unset($users[$name]['encshares_password']); // deprecated
     $ok = save_user($name, $users[$name]);
     if (!$ok) echo "Failed to save {$name}.json\n"; else echo "Updated {$name}.json\n";
 }
 
+// --- Update config.php (defines only) ---
 $okCfg = update_config_defines([
     'SHARE_N' => $n,
     'SHARE_T' => $t,
@@ -106,6 +123,15 @@ if ($okCfg) {
     echo "config.php updated: SHARE_N={$n}, SHARE_T={$t}\n";
 } else {
     fwrite(STDERR, "Failed to update config.php with SHARE_N/SHARE_T\n");
+}
+
+// --- Purge tmps/request/* (non-recursive) ---
+if (is_dir($requestDir)) {
+    $cnt = 0;
+    foreach (glob($requestDir . '*') as $p) {
+        if (is_file($p) && @unlink($p)) $cnt++;
+    }
+    echo "Purged {$cnt} files in tmps/request/\n";
 }
 
 echo "Done.\n";
