@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/bootstrap.php';
+require_once __DIR__ . '/i18n.php';
 
 function h(?string $value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -28,7 +29,7 @@ function render_status_page(
     $class = $isError ? 'error' : 'message';
     ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -36,6 +37,7 @@ function render_status_page(
 <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
+<?php render_language_switcher(); ?>
 <div class="container">
     <h2><?= h($title) ?></h2>
     <div class="<?= h($class) ?>"><?= h($message) ?></div>
@@ -45,6 +47,27 @@ function render_status_page(
 </div>
 </body>
 </html>
+<?php
+}
+
+function language_switch_url(string $lang): string {
+    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    $parts = parse_url($uri);
+    $path = $parts['path'] ?? '';
+    $query = [];
+    if (!empty($parts['query'])) {
+        parse_str($parts['query'], $query);
+    }
+    $query['lang'] = $lang;
+    return $path . '?' . http_build_query($query);
+}
+
+function render_language_switcher(): void {
+    ?>
+<div class="utility-bar">
+    <a class="lang-chip<?= current_lang() === 'ja' ? ' is-active' : '' ?>" href="<?= h(language_switch_url('ja')) ?>"><?= h(tr('lang.ja')) ?></a>
+    <a class="lang-chip<?= current_lang() === 'en' ? ' is-active' : '' ?>" href="<?= h(language_switch_url('en')) ?>"><?= h(tr('lang.en')) ?></a>
+</div>
 <?php
 }
 

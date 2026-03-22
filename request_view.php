@@ -21,19 +21,19 @@ $t_required  = get_share_t() ?? 2;
 // Validate target
 $target = $_GET['target'] ?? '';
 if (!preg_match('/^[A-Za-z0-9_\-]+$/', $target)) {
-    abort_with_status_page(400, '開示データ閲覧エラー', 'Invalid target.');
+    abort_with_status_page(400, tr('view.error_title'), tr('view.invalid_target'));
 }
 
 // Load request JSON
 $requestPath = request_file_path($target);
 $req = load_request_json($requestPath);
 if (!$req) {
-    abort_with_status_page(404, '開示データ閲覧エラー', 'リクエストが見つかりません。');
+    abort_with_status_page(404, tr('view.error_title'), tr('view.not_found'));
 }
 
 // Threshold check (ignore TTL if met)
 if (!request_is_triggered($req, $t_required)) {
-    abort_with_status_page(403, '開示データ閲覧エラー', 'まだ閲覧可能な状態ではありません。');
+    abort_with_status_page(403, tr('view.error_title'), tr('view.not_ready'));
 }
 
 // Decode shares back to the original share strings for Shamir::reconstruct()
@@ -41,30 +41,30 @@ $rawShares = unpack_request_share_values($req);
 
 // Ensure we still have >= t shares after decoding
 if (count($rawShares) < $t_required) {
-    abort_with_status_page(500, '開示データ閲覧エラー', '鍵の再構成に必要なshare数が不足しています。');
+    abort_with_status_page(500, tr('view.error_title'), tr('view.not_enough_shares'));
 }
 
 // Reconstruct K_data
 $k_data = reconstruct_kdata_from_shares($rawShares);
 if ($k_data === null) {
-    abort_with_status_page(500, '開示データ閲覧エラー', '鍵の再構成に失敗しました。');
+    abort_with_status_page(500, tr('view.error_title'), tr('view.reconstruct_failed'));
 }
 
 // Decrypt user's HTML (may be empty string if never saved)
 $plaintext = decrypt_user_data($target, $k_data);
 if ($plaintext === null) {
-    abort_with_status_page(500, '開示データ閲覧エラー', 'データの復号に失敗しました。');
+    abort_with_status_page(500, tr('view.error_title'), tr('view.decrypt_failed'));
 }
 
 // Prepare safe JSON handoff for the client script (same pattern as edit.php)
 $initialJson = json_string_for_script((string)$plaintext);
 ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title><?= h($target) ?> の開示データ</title>
+<title><?= h(tr('view.page_title', ['target' => $target])) ?></title>
 
 <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
 <link href="assets/css/basic-style.css" rel="stylesheet">
@@ -87,15 +87,16 @@ $initialJson = json_string_for_script((string)$plaintext);
 </style>
 </head>
 <body>
+<?php render_language_switcher(); ?>
 
 <div class="container viewer-card">
-  <h2><?= h($target) ?> の開示データ（読み取り専用） <span class="badge-ok">閲覧可能</span></h2>
+  <h2><?= h(tr('view.heading', ['target' => $target])) ?> <span class="badge-ok"><?= h(tr('view.badge')) ?></span></h2>
 
   <div id="viewer"></div>
   <div id="view-status" class="muted"></div>
 
   <ul class="menu" style="margin-top:1rem;">
-    <li><a href="dashboard.php" class="menu-link">ダッシュボードへ戻る</a></li>
+    <li><a href="dashboard.php" class="menu-link"><?= h(tr('nav.back_dashboard')) ?></a></li>
   </ul>
 </div>
 
@@ -113,13 +114,13 @@ $initialJson = json_string_for_script((string)$plaintext);
     var status = document.getElementById('view-status');
     if (status) {
       status.textContent = (html && html.trim().length > 0)
-        ? '読み取り専用で表示しています。'
-        : '表示できる内容はありません（空の文書）。';
+        ? <?= json_encode(tr('view.readonly')) ?>
+        : <?= json_encode(tr('view.empty')) ?>;
     }
   } catch (e) {
     console.error(e);
     var status = document.getElementById('view-status');
-    if (status) status.textContent = '表示中にエラーが発生しました。';
+    if (status) status.textContent = <?= json_encode(tr('view.display_error')) ?>;
   }
 })();
 </script>

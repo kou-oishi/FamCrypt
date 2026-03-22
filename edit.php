@@ -173,11 +173,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title><?= h($username) ?> の秘密データを編集</title>
+<title><?= h(tr('edit.title', ['username' => $username])) ?></title>
 <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
 <link href="assets/css/basic-style.css" rel="stylesheet">
 <link href="assets/css/edit-style.css" rel="stylesheet">
@@ -188,6 +188,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 echo json_string_for_script($plaintext);
 ?>
 </script>
+<script>
+window.EDIT_I18N = <?= json_encode([
+    'initial_parse_error' => tr('edit.initial_parse_error'),
+    'editor_load_error' => tr('edit.editor_load_error'),
+    'autosave_saved' => tr('edit.autosave_saved'),
+    'autosave_failed' => tr('edit.autosave_failed'),
+    'autosave_error' => tr('edit.autosave_error'),
+    'image_only' => tr('edit.image_only'),
+    'image_too_large' => tr('edit.image_too_large'),
+    'image_insert_error' => tr('edit.image_insert_error'),
+    'backup_password_prompt' => tr('edit.backup_password_prompt'),
+    'backup_create_failed' => tr('edit.backup_create_failed'),
+    'backup_error' => tr('edit.backup_error'),
+    'restore_password_prompt' => tr('edit.restore_password_prompt'),
+    'restore_failed' => tr('edit.restore_failed'),
+    'restore_saved' => tr('edit.restore_saved'),
+    'restore_done' => tr('edit.restore_done'),
+    'restore_error' => tr('edit.restore_error'),
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+</script>
 
 <style>
 /* Comments in English only */
@@ -195,9 +215,10 @@ echo json_string_for_script($plaintext);
 </style>
 </head>
 <body>
+<?php render_language_switcher(); ?>
 
 <div class="container">
-  <h2><?= h($username) ?> の秘密データを編集</h2>
+  <h2><?= h(tr('edit.title', ['username' => $username])) ?></h2>
 
   <?php if ($saveMessage): ?>
     <div class="message"><?= h($saveMessage) ?></div>
@@ -207,15 +228,15 @@ echo json_string_for_script($plaintext);
     <input type="hidden" name="new_text" id="hiddenInput">
     <div id="editor-container"></div>
     <div id="save-status" class="muted" style="margin-top:8px;font-size:12px;opacity:.8;">
-      自動保存は未実行です
+      <?= h(tr('edit.autosave_idle')) ?>
     </div>
 
     <br>
     <ul class="menu">
-      <li><button type="submit" class="menu-link">保存する</button></li>
-      <li><button type="button" id="btn-backup" class="menu-link">バックアップをダウンロード</button></li>
-      <li><button type="button" id="btn-restore" class="menu-link">バックアップから復元</button></li>
-      <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+      <li><button type="submit" class="menu-link"><?= h(tr('edit.save')) ?></button></li>
+      <li><button type="button" id="btn-backup" class="menu-link"><?= h(tr('edit.backup_download')) ?></button></li>
+      <li><button type="button" id="btn-restore" class="menu-link"><?= h(tr('edit.backup_restore')) ?></button></li>
+      <li><a href="dashboard.php" class="menu-link"><?= h(tr('nav.back_dashboard')) ?></a></li>
     </ul>
 
     <!-- hidden inputs -->

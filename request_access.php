@@ -53,14 +53,14 @@ foreach ($users as $targetCandidate) {
     
     if ($triggered) {
         $triggeredTargets[$targetCandidate] = true;
-        $success .= "「{$initiator}」による「{$targetCandidate}」の開示リクエストは成立済みです。ダッシュボードから閲覧できます。<br>";
+        $success .= '[' . h($initiator) . '] ' . h($targetCandidate) . '<br>';
     } else {
         if ($age <= $requestTTL) {
             $activeTargets[$targetCandidate] = true;
-            $infoMessage .= "「{$initiator}」による「{$targetCandidate}」の開示リクエスト進行中（承認が最低限必要な{$t_required}人中、{$sharesCount}人が承認済み。）。<br>";
+            $infoMessage .= '[' . h($initiator) . '] ' . h($targetCandidate) . " ({$sharesCount} / {$t_required})<br>";
         } else {
             $expiredTargets[$targetCandidate] = true;
-            $infoMessage .= "「{$initiator}」による「{$targetCandidate}」の過去の開示リクエストは有効期限切れです（再申請でリセット）。<br>";
+            $infoMessage .= '[' . h($initiator) . '] ' . h($targetCandidate) . '<br>';
         }
     }
 }
@@ -71,9 +71,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $forceReset = isset($_POST['force_reset']) && $_POST['force_reset'] === '1';
 
     if (!in_array($target, $users, true)) {
-        $error .= '無効な対象ユーザーが選択されました。<br>';
+        $error .= h(tr('request.invalid_target')) . '<br>';
     } elseif (!isset($_SESSION['my_shares'][$target])) {
-        $error .= '対象ユーザーの share がセッションにありません。再ログインしてください。<br>';
+        $error .= h(tr('request.share_missing')) . '<br>';
     } else {
         $requestFile = request_file_path($target);
         $now = time();
@@ -143,18 +143,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'expires'     => $requestTTL,
                         'recipient'   => $email,
                         'target_file' => 'request_approve.php',
-                        'subject'     => "[" . SYSTEM_NAME . "] 「{$target}」さんの情報開示の承認依頼",
-                        'body'        => <<<EOD
-{$other}さん、
-
-{$username}さんによって、{$target}さんのデータ開示の承認依頼が来ました。
-以下のリンクをクリックしてログインを完了することで、承認したことになります。
-承認しない場合は、無視してください。
-
-__URL__
-
-このメールに心当たりがない場合は無視してください。
-EOD
+                        'subject'     => tr('request.approval_subject', ['target' => $target], system_default_lang()),
+                        'body'        => tr('request.approval_body', ['approver' => $other, 'username' => $username, 'target' => $target], system_default_lang()),
                     ]);
                 }
 
@@ -177,33 +167,34 @@ EOD
 $activeMap = array_fill_keys(array_keys($activeTargets), true);
 ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>情報開示リクエスト</title>
+    <title><?= h(tr('request.title')) ?></title>
     <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
 <body>
+<?php render_language_switcher(); ?>
 <div class="container">
-    <h2>情報開示をリクエストする</h2>
+    <h2><?= h(tr('request.heading')) ?></h2>
 
     <?php if ($success): ?><div class="message"><?= $success ?></div><?php endif; ?>
     <?php if ($infoMessage): ?><div class="info"><?= $infoMessage ?></div><?php endif; ?>
     <?php if ($error): ?><div class="error"><?= $error ?></div><?php endif; ?>
 
     <form method="POST" class="form" id="req-form">
-        <label class="form-label">対象ユーザーを選択：</label><br>
+        <label class="form-label"><?= h(tr('request.choose_target')) ?></label><br>
         <?php foreach ($users as $u): ?>
             <label>
                 <input type="radio" name="target_user" value="<?= h($u) ?>" required>
                 <?= h($u) ?>
                 <?php if (isset($triggeredTargets[$u])): ?>
-                    <span class="muted">（成立済み）</span>
+                    <span class="muted"><?= h(tr('request.status.triggered')) ?></span>
                 <?php elseif (isset($activeTargets[$u])): ?>
-                    <span class="muted">（進行中）</span>
+                    <span class="muted"><?= h(tr('request.status.active')) ?></span>
                 <?php elseif (isset($expiredTargets[$u])): ?>
-                    <span class="muted">（期限切れ）</span>
+                    <span class="muted"><?= h(tr('request.status.expired')) ?></span>
                 <?php endif; ?>
             </label><br>
         <?php endforeach; ?>
@@ -211,8 +202,8 @@ $activeMap = array_fill_keys(array_keys($activeTargets), true);
         <input type="hidden" name="force_reset" id="force-reset" value="0">
 
         <ul class="menu">
-            <li><button type="submit" class="menu-link" id="btn-submit">リクエスト送信</button></li>
-            <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+            <li><button type="submit" class="menu-link" id="btn-submit"><?= h(tr('request.submit')) ?></button></li>
+            <li><a href="dashboard.php" class="menu-link"><?= h(tr('nav.back_dashboard')) ?></a></li>
         </ul>
     </form>
 </div>
@@ -241,9 +232,7 @@ $activeMap = array_fill_keys(array_keys($activeTargets), true);
     // If an active request exists for the selected target, confirm reset
     if (activeMap && activeMap[target]) {
       var ok = window.confirm(
-        "選択した対象には有効な開示リクエストが進行中です。\n" +
-        "これをリセットして最初からやり直しますか？\n\n" +
-        "※ リセットすると既に集まっている承認は失われます。"
+        <?= json_encode(tr('request.active_confirm')) ?>
       );
       if (!ok) {
         ev.preventDefault();

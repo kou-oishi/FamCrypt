@@ -24,17 +24,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Basic validations
     if (!password_verify($currentPass, $userData['password_hash'])) {
-        $error = "現在のパスワードが正しくありません。";
+        $error = tr('password.current_invalid');
     } elseif ($newPass1 !== $newPass2) {
-        $error = "新しいパスワードと確認用の入力が一致しません。";
+        $error = tr('password.confirm_mismatch');
     } elseif (strlen($newPass1) < 8) {
-        $error = "新しいパスワードは8文字以上にしてください。";
+        $error = tr('password.too_short');
     } else {
         // Ensure fields exist
         $saltB64 = $userData['password_salt'] ?? null;
         $encPrivKeyB64 = $userData['password_enc_privkey'] ?? null;
         if (!$saltB64 || !$encPrivKeyB64) {
-            $error = "内部エラー: password_salt または password_enc_privkey が見つかりません。";
+            $error = tr('password.internal_missing');
         } else {
             // 1) Re-encrypt RSA private key with new password (using utils only)
             //    - Derive AES keys from current/new passwords with the same salt
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Decrypt PEM private key using current password-derived key
             $privKeyPem = decrypt_with_password($encPrivKeyB64, $curKey);
             if ($privKeyPem === null) {
-                $error = "パスワード変更処理中に秘密鍵の復号に失敗しました。";
+                $error = tr('password.decrypt_failed');
             } else {
                 // Re-encrypt PEM with new password-derived key
                 $userData['password_enc_privkey'] = encrypt_with_password($privKeyPem, $newKey);
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     foreach ($encshares as $owner => $encB64) {
                         $encShare = base64_decode($encB64);
                         if (!openssl_private_decrypt($encShare, $rawShare, $rsaPrivRes)) {
-                            $error = "一部の共有鍵の再暗号化に失敗しました（{$owner}）。";
+                            $error = tr('password.reencrypt_failed', ['owner' => $owner]);
                             break;
                         }
                         // Re-encrypt raw share with AES newKey: base64( IV||CT )
@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Persist user data
                 if (!$error) {
                     if (!save_user($username, $userData)) {
-                        $error = "内部エラー: ユーザーデータの保存に失敗しました。";
+                        $error = tr('password.save_failed');
                     } else {
                         // Enforce re-login so that session state is refreshed
                         logout();
@@ -96,34 +96,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title><?= h($username) ?> のパスワード変更</title>
+<title><?= h(tr('password.title', ['username' => $username])) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
 <body>
+<?php render_language_switcher(); ?>
 <div class="container">
-    <h2><?= h($username) ?> のパスワード変更</h2>
+    <h2><?= h(tr('password.title', ['username' => $username])) ?></h2>
 
     <?php if ($error): ?>
         <div class="error"><?= h($error) ?></div>
     <?php endif; ?>
 
     <form method="POST" class="form">
-        <label for="current_password" class="form-label">現在のパスワード</label>
+        <label for="current_password" class="form-label"><?= h(tr('password.current')) ?></label>
         <input id="current_password" type="password" name="current_password" class="form-input" required>
 
-        <label for="new_password" class="form-label">新しいパスワード</label>
+        <label for="new_password" class="form-label"><?= h(tr('password.new')) ?></label>
         <input id="new_password" type="password" name="new_password" class="form-input" required>
 
-        <label for="confirm_password" class="form-label">新しいパスワード（確認）</label>
+        <label for="confirm_password" class="form-label"><?= h(tr('password.confirm')) ?></label>
         <input id="confirm_password" type="password" name="confirm_password" class="form-input" required>
 
         <ul class="menu">
-            <li><button type="submit" class="menu-link">パスワードを変更する</button></li>
-            <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+            <li><button type="submit" class="menu-link"><?= h(tr('password.submit')) ?></button></li>
+            <li><a href="dashboard.php" class="menu-link"><?= h(tr('nav.back_dashboard')) ?></a></li>
         </ul>
     </form>
 </div>

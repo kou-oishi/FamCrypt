@@ -6,6 +6,7 @@ use PHPMailer\PHPMailer\Exception;
 
 require_once dirname(__DIR__) . '/bootstrap.php';
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/i18n.php';
 
 // Directory to store temporary tokens
 define('MAIL_AUTH_TMPDIR', mail_auth_tmp_dir());
@@ -151,7 +152,7 @@ function auto_mail_send(array $options): bool {
     ];
     $subject = strtr($options['subject'], $repl);
     $body    = strtr($options['body'],    $repl);
-    $body   .= "\n\nこの送信アドレスへの直接返信は無効です。\n" . (defined('SYSTEM_NAME') ? SYSTEM_NAME : '');
+    $body   .= "\n\n" . tr('mailer.no_reply', [], system_default_lang()) . "\n" . (defined('SYSTEM_NAME') ? SYSTEM_NAME : '');
 
     return mail_auth_send_email($options['recipient'], $subject, $body);
 }

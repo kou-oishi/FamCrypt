@@ -10,12 +10,12 @@ $error = '';
 // Read token from GET
 $token = $_GET['token'] ?? '';
 if (!$token) {
-    $error = "トークンが指定されていません。";
+    $error = tr('login_token.missing');
 } else {
     // Validate token (default 10 minutes)
     $data = mail_auth_validate_token($token);
     if (!$data || !isset($data['username'], $data['password'])) {
-        $error = "トークンが無効、または有効期限が切れています。";
+        $error = tr('login_token.invalid');
     } else {
         $username = (string)$data['username'];
         $password = (string)$data['password'];
@@ -36,24 +36,25 @@ if (!$token) {
             exit;
         } else {
             // Login failed due to password/K_data reconstruction, etc.
-            $error = "ログインに失敗しました（パスワードまたはK_data復元の問題）。";
+            $error = tr('login_token.failed');
         }
     }
 }
 ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ログインエラー</title>
+    <title><?= h(tr('login_token.title')) ?></title>
     <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
+<?php render_language_switcher(); ?>
 <div class="container">
-    <h2>ログインエラー</h2>
+    <h2><?= h(tr('login_token.heading')) ?></h2>
     <p class="error"><?= htmlspecialchars($error) ?></p>
-    <p><a href="index.php" class="back-link">ログイン画面へ戻る</a></p>
+    <p><a href="index.php" class="back-link"><?= h(tr('nav.back_login')) ?></a></p>
 </div>
 </body>
 </html>

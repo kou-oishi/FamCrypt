@@ -39,6 +39,9 @@ define('SYSTEM_NAME', 'FamCrypt');
 # Use authentification with a hashed URL sent to email address
 define('USE_URL_AUTH', false);
 
+# Default UI / email language: 'ja' or 'en'
+define('DEFAULT_LANG', 'ja');
+
 # The expiry lifetime of requesting user's encrypted data in hours
 define('REQUEST_TTL', 24);
 

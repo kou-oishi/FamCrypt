@@ -4,12 +4,17 @@
 (function () {
   'use strict';
 
+  var I18N = window.EDIT_I18N || {};
+  function t(key, fallback) {
+    return Object.prototype.hasOwnProperty.call(I18N, key) ? I18N[key] : fallback;
+  }
+
   // ------- Tiny error surface -------
   function showFatal(msg) {
     try {
       var box = document.createElement('div');
       box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99999;background:#fee;border:1px solid #f99;padding:8px 10px;font-size:12px;color:#900;border-radius:6px';
-      box.textContent = 'エラー: ' + msg;
+      box.textContent = 'Error: ' + msg;
       document.body.appendChild(box);
     } catch (_) {}
   }
@@ -21,12 +26,12 @@
     if (tag && tag.textContent) initialHTML = JSON.parse(tag.textContent);
   } catch (e) {
     console.error(e);
-    showFatal('初期データの解析に失敗しました。');
+    showFatal(t('initial_parse_error', 'Failed to parse initial data.'));
   }
 
   // ------- Ensure Quill is ready -------
   if (typeof window.Quill === 'undefined') {
-    showFatal('エディタの読み込みに失敗しました（ネットワークをご確認ください）。');
+    showFatal(t('editor_load_error', 'Failed to load the editor.'));
     return;
   }
 
@@ -90,13 +95,13 @@
       const jt = await res.json().catch(()=>null);
       if (res.ok && jt && jt.ok) {
         lastSentHTML = html;
-        setStatus('自動保存: ' + (jt.saved_at || new Date().toLocaleString()));
+        setStatus(t('autosave_saved', 'Autosaved: ') + (jt.saved_at || new Date().toLocaleString()));
       } else {
-        setStatus('自動保存に失敗しました');
+        setStatus(t('autosave_failed', 'Autosave failed'));
       }
     } catch (e) {
       console.error(e);
-      setStatus('自動保存エラー');
+      setStatus(t('autosave_error', 'Autosave error'));
     } finally {
       saving = false;
     }
@@ -127,8 +132,8 @@
           setBusy(true);
           const maxSize = 5 * 1024 * 1024;
           for (const f of files) {
-            if (!f.type.startsWith('image/')) { alert('画像ファイルのみ対応しています。'); continue; }
-            if (f.size > maxSize) { alert('画像サイズが大きすぎます（最大5MB）。: ' + f.name); continue; }
+            if (!f.type.startsWith('image/')) { alert(t('image_only', 'Only image files are supported.')); continue; }
+            if (f.size > maxSize) { alert(t('image_too_large', 'Image is too large: ') + f.name); continue; }
             const dataUrl = await new Promise((ok, ng) => {
               const fr = new FileReader();
               fr.onload = () => ok(fr.result);
@@ -142,7 +147,7 @@
           }
           setTimeout(function(){ autosave(true); }, 1000);
         } catch (e) {
-          console.error(e); showFatal('画像の挿入中にエラーが発生しました。');
+          console.error(e); showFatal(t('image_insert_error', 'An error occurred while inserting the image.'));
         } finally {
           ev.target.value = '';
           setBusy(false);
@@ -158,7 +163,7 @@
       await withAutosaveSuspended(async () => {
         try {
           setBusy(true);
-          var pw = window.prompt('バックアップ用のパスワードを入力してください');
+          var pw = window.prompt(t('backup_password_prompt', 'Enter a password for the backup'));
           if (pw === null || pw === '') return;
 
           const res = await fetch('edit.php?action=backup', {
@@ -168,8 +173,8 @@
             body: JSON.stringify({ password: pw, html: quill.root.innerHTML })
           });
           if (!res.ok) {
-            const jt = await res.json().catch(()=>({error:'バックアップの作成に失敗しました。'}));
-            alert(jt.error || 'バックアップの作成に失敗しました。');
+            const jt = await res.json().catch(()=>({error:t('backup_create_failed', 'Failed to create the backup.')}));
+            alert(jt.error || t('backup_create_failed', 'Failed to create the backup.'));
             return;
           }
           const blob = await res.blob();
@@ -184,7 +189,7 @@
           a.remove();
           URL.revokeObjectURL(url);
         } catch (e) {
-          console.error(e); showFatal('バックアップ処理でエラーが発生しました。');
+          console.error(e); showFatal(t('backup_error', 'An error occurred during backup.'));
         } finally {
           setBusy(false);
         }
@@ -203,7 +208,7 @@
       await withAutosaveSuspended(async () => {
         try {
           setBusy(true);
-          var pw = window.prompt('バックアップファイルのパスワードを入力してください');
+          var pw = window.prompt(t('restore_password_prompt', 'Enter the password for the backup file'));
           if (pw === null || pw === '') { ev.target.value=''; return; }
 
           const fd = new FormData();
@@ -218,18 +223,18 @@
           });
           const jt = await res.json().catch(()=>null);
           if (!res.ok || !jt || jt.ok !== true) {
-            alert((jt && jt.error) ? jt.error : '復元に失敗しました。');
+            alert((jt && jt.error) ? jt.error : t('restore_failed', 'Failed to restore the backup.'));
             ev.target.value=''; return;
           }
           if (typeof jt.merged === 'string') {
             quill.setContents([]);
             quill.clipboard.dangerouslyPasteHTML(jt.merged);
             lastSentHTML = jt.merged;
-            setStatus('復元完了後に保存しました');
+            setStatus(t('restore_saved', 'Saved after restore'));
           }
-          alert('バックアップから復元しました。内容は末尾に追加され、保存されました。');
+          alert(t('restore_done', 'The backup was restored and saved.'));
         } catch (e) {
-          console.error(e); showFatal('復元処理でエラーが発生しました。');
+          console.error(e); showFatal(t('restore_error', 'An error occurred during restore.'));
         } finally {
           ev.target.value = '';
           setBusy(false);

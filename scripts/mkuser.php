@@ -98,18 +98,13 @@ chmod($userFile, 0640);
 chmod($userDir, 0750);
 
 $subject = '[' . SYSTEM_NAME . '] 初期アカウント情報';
-$body = <<<EOD
-{$username}さん、
-
-{$systemName} の初期アカウントを作成しました。
-初回ログイン情報は以下のとおりです。
-
-ユーザー名: {$username}
-初期パスワード: {$password}
-
-ログイン後は、必要に応じてパスワードを変更してください。
-このメールに心当たりがない場合は、管理者へ連絡してください。
-EOD;
+$mailLang = system_default_lang();
+$subject = $mailLang === 'en'
+    ? '[' . SYSTEM_NAME . '] Initial Account Information'
+    : '[' . SYSTEM_NAME . '] 初期アカウント情報';
+$body = $mailLang === 'en'
+    ? "Hello {$username},\n\nAn initial account for {$systemName} has been created.\nYour initial login credentials are below.\n\nUsername: {$username}\nInitial password: {$password}\n\nAfter logging in, please change your password if needed.\nIf this email is unexpected, please contact the administrator."
+    : "{$username}さん、\n\n{$systemName} の初期アカウントを作成しました。\n初回ログイン情報は以下のとおりです。\n\nユーザー名: {$username}\n初期パスワード: {$password}\n\nログイン後は、必要に応じてパスワードを変更してください。\nこのメールに心当たりがない場合は、管理者へ連絡してください。";
 
 if (!mail_auth_send_email($email, $subject, $body)) {
     @unlink($userFile);

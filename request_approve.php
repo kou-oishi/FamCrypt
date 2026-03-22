@@ -16,7 +16,7 @@ $token = $_GET['token'] ?? '';
 $data  = mail_auth_validate_token($token);
 
 if (!$data || ($data['type'] ?? '') !== 'approval') {
-    abort_with_status_page(400, '承認エラー', '無効または期限切れのトークンです。', 'index.php', 'ログイン画面へ戻る');
+    abort_with_status_page(400, tr('approve.error_title'), tr('approve.invalid_token'), 'index.php', tr('nav.back_login'));
 }
 
 $_SESSION['pending_approval'] = $data;
@@ -28,27 +28,27 @@ if (!is_logged_in()) {
 // After login
 $approval = $_SESSION['pending_approval'] ?? null;
 unset($_SESSION['pending_approval']);
-if (!$approval) abort_with_status_page(400, '承認エラー', '承認情報が見つかりません。');
+if (!$approval) abort_with_status_page(400, tr('approve.error_title'), tr('approve.missing_data'));
 
 $approver   = $_SESSION['username'];
 $expected   = $approval['approver'] ?? '';
 $targetUser = $approval['target'] ?? '';
-if ($approver !== $expected) abort_with_status_page(403, '承認エラー', 'このリンクはあなたには無効です。');
-if ($targetUser === '')     abort_with_status_page(400, '承認エラー', '対象ユーザー情報が不正です。');
+if ($approver !== $expected) abort_with_status_page(403, tr('approve.error_title'), tr('approve.invalid_link'));
+if ($targetUser === '')     abort_with_status_page(400, tr('approve.error_title'), tr('approve.invalid_target'));
 
 $requestPath = request_file_path($targetUser);
 $req = load_request_json($requestPath);
-if (!$req) abort_with_status_page(404, '承認エラー', '該当するリクエストが見つかりません。');
+if (!$req) abort_with_status_page(404, tr('approve.error_title'), tr('approve.not_found'));
 
 if (request_age_seconds($req) > $REQUEST_TTL) {
     @unlink($requestPath);
-    abort_with_status_page(410, '承認エラー', 'リクエストは期限切れのため破棄されました。');
+    abort_with_status_page(410, tr('approve.error_title'), tr('approve.expired'));
 }
 
 $approvedBefore = isset($req['approvals'][$approver]) || isset($req['shares'][$approver]);
 if (!$approvedBefore) {
     if (!isset($_SESSION['my_shares'][$targetUser])) {
-        abort_with_status_page(400, '承認エラー', '対象ユーザーの share がセッションにありません。再ログインしてください。');
+        abort_with_status_page(400, tr('approve.error_title'), tr('approve.share_missing'));
     }
     // <<<<<< CHANGED: store as URL-safe base64 >>>>>>
     $raw = (string)$_SESSION['my_shares'][$targetUser];
@@ -64,24 +64,25 @@ if ($approvedCount >= $t_required) $req['triggered'] = true;
 save_request_json_atomic($requestPath, $req);
 ?>
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>承認完了</title>
+<title><?= h(tr('approve.page_title')) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
 <body>
+<?php render_language_switcher(); ?>
 <div class="container">
-    <h2>情報開示の承認</h2>
-    <p>あなた（<?= h($approver) ?>）は <strong><?= h($targetUser) ?></strong> さんの情報開示を承認しました。</p>
-    <p>現在の承認者数： <strong><?= (int)$approvedCount ?> / <?= (int)$t_required ?></strong></p>
+    <h2><?= h(tr('approve.heading')) ?></h2>
+    <p><?= tr('approve.done', ['approver' => h($approver), 'target' => h($targetUser)]) ?></p>
+    <p><?= tr('approve.count', ['count' => (string)$approvedCount, 'required' => (string)$t_required]) ?></p>
     <?php if (!empty($req['triggered'])): ?>
-        <p style="color:green;">※ しきい値に達しました。ダッシュボードから閲覧できます。</p>
+        <p style="color:green;"><?= h(tr('approve.reached')) ?></p>
     <?php else: ?>
-        <p>※ しきい値に達していません。あと <?= (int)($t_required - $approvedCount) ?> 人の承認が必要です。</p>
+        <p><?= h(tr('approve.remaining', ['remaining' => (string)($t_required - $approvedCount)])) ?></p>
     <?php endif; ?>
-    <p><a href="dashboard.php" class="back-link">ダッシュボードへ戻る</a></p>
+    <p><a href="dashboard.php" class="back-link"><?= h(tr('nav.back_dashboard')) ?></a></p>
 </div>
 </body>
 </html>

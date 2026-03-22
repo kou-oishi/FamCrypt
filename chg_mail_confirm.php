@@ -11,27 +11,27 @@ $error = '';
 $message = '';
 
 if (!$token) {
-    $error = "Invalid or missing token.";
+    $error = tr('mail_confirm.invalid_missing');
 } else {
     $data = mail_auth_validate_token($token);
 
     if ($data === null) {
-        $error = "Invalid or expired token.";
+        $error = tr('mail_confirm.invalid_expired');
     } elseif ($data['username'] !== $_SESSION['username']) {
-        $error = "Token does not match the logged-in user.";
+        $error = tr('mail_confirm.user_mismatch');
     } else {
         // Update user's email address
         $userData = load_user($data['username']);
         if ($userData === false) {
-            $error = "User data not found.";
+            $error = tr('mail_confirm.user_not_found');
         } else {
             $userData['email'] = $data['new_email'];
             if (!save_user($data['username'], $userData)) {
-                $error = "Failed to update email address.";
+                $error = tr('mail_confirm.update_failed');
             } else {
                 mail_auth_invalidate_token($token);
 
-                $message = "Your email address has been updated successfully.";
+                $message = tr('mail_confirm.updated');
             }
         }
     }
@@ -39,18 +39,18 @@ if (!$token) {
 ?>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>メールアドレス変更の承認</title>
+<title><?= h(tr('mail_confirm.title')) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
-
-<h2>メールアドレス変更を承認しました。</h2>
+<?php render_language_switcher(); ?>
 
 <div class="container">
+<h2><?= h(tr('mail_confirm.heading')) ?></h2>
 <?php if ($error): ?>
     <div class="error"><?= h($error) ?></div>
 <?php else: ?>
@@ -58,7 +58,7 @@ if (!$token) {
 <?php endif; ?>
 
 <ul class="menu">
-    <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+    <li><a href="dashboard.php" class="menu-link"><?= h(tr('nav.back_dashboard')) ?></a></li>
 </ul>
 </div>
 

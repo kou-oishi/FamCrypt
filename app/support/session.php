@@ -3,11 +3,14 @@
 
 require_once __DIR__ . '/crypto.php';
 require_once __DIR__ . '/users.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/i18n.php';
 
 // 30-min session
 ini_set('session.gc_maxlifetime', 1800);
 session_set_cookie_params(1800);
 session_start();
+i18n_bootstrap();
 
 // Check if session is valid
 function is_logged_in(): bool {

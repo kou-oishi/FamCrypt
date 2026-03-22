@@ -9,7 +9,7 @@ require_once __DIR__ . '/app/support/page.php';
 $username = $_SESSION['username'];
 $userData = load_user($username);
 if ($userData === false) {
-    abort_with_status_page(404, 'メールアドレス変更', 'ユーザーデータが見つかりません。');
+    abort_with_status_page(404, tr('mail_change.page_title'), tr('mail_confirm.user_not_found'));
 }
 $email = user_email($userData);
 
@@ -20,9 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $newEmail = trim($_POST['new_email'] ?? '');
 
     if (!filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
-        $error = "Invalid email address.";
+        $error = tr('mail_change.invalid_email');
     } elseif ($newEmail === $userData['email']) {
-        $error = "New email is same as current email.";
+        $error = tr('mail_change.same_email');
     } else {
         try {
             // Use auto_mail_send to generate token, build URL, send mail
@@ -34,44 +34,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'expires'     => 3600,  // 1 hour expiration
                 'recipient'   => $newEmail,
                 'target_file' => 'chg_mail_confirm.php',
-                'subject'     => "[" . SYSTEM_NAME . "] メールアドレス変更の承認",
-                'body'        => <<<EOD
-{$username}さん、
-
-メールアドレスの変更リクエストを受け付けました。
-以下のリンクをクリックして変更を完了してください。
-
-__URL__
-
-このメールに心当たりがない場合は無視してください。
-EOD
+                'subject'     => tr('mail_change.mail_subject', [], system_default_lang()),
+                'body'        => tr('mail_change.mail_body', ['username' => $username], system_default_lang()),
             ]);
 
             if ($success) {
-                $message = "Confirmation email sent to $newEmail. Please check your inbox.";
+                $message = tr('mail_change.sent', ['email' => $newEmail]);
             } else {
-                $error = "Failed to send confirmation email. Please try again later.";
+                $error = tr('mail_change.send_failed');
             }
         } catch (Exception $e) {
-            $error = "Error: " . $e->getMessage();
+            $error = $e->getMessage();
         }
     }
 }
 ?>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= h(current_lang()) ?>">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Change Email Address - <?= h($username) ?></title>
+<title><?= h(tr('mail_change.page_title')) ?> - <?= h($username) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
+<?php render_language_switcher(); ?>
 
 <div class="container">
-    <h2><?= h($username) ?>のメールアドレスを更新する。</h2>
-    <p class="email">あなたのメールアドレス：<?= h($email) ?></p>
+    <h2><?= h(tr('mail_change.heading', ['username' => $username])) ?></h2>
+    <p class="email"><?= h(tr('mail_change.current_email', ['email' => $email])) ?></p>
     
     <?php if ($error): ?>
         <div class="error"><?= h($error) ?></div>
@@ -81,12 +73,12 @@ EOD
     <?php endif; ?>
 
     <form method="POST" class="form">
-        <label for="new_email" class="form-label">新しいメールアドレス</label>
+        <label for="new_email" class="form-label"><?= h(tr('mail_change.new_email')) ?></label>
         <input id="new_email" type="email" name="new_email" class="form-input" required>
 
         <ul class="menu">
-            <li><button type="submit" class="menu-link">このアドレスに承認リンクを送信する</button></li>
-            <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
+            <li><button type="submit" class="menu-link"><?= h(tr('mail_change.submit')) ?></button></li>
+            <li><a href="dashboard.php" class="menu-link"><?= h(tr('nav.back_dashboard')) ?></a></li>
         </ul>
     </form>
 </div>
