@@ -65,8 +65,11 @@ It should therefore be understood as a system for groups with a meaningful level
 - Select the target user.
 - Submit the request.
 - Approval emails will be sent to other users.
+- The target user will also be notified that a disclosure request has been created for their data.
 
 This flow is designed for exceptional situations, for example where the target user has died, become seriously unwell, or is otherwise unable to disclose the information themselves.
+
+If the target user is still able to use the system, they can cancel the pending disclosure request from their own dashboard.
 
 #### 6. Approve a disclosure request
 
@@ -78,6 +81,7 @@ This flow is designed for exceptional situations, for example where the target u
 
 - Once the threshold is reached, the dashboard will show a view button for the disclosed user.
 - Open the viewer from the dashboard.
+- If the disclosed user is still able to manage their own account, they can end disclosure from the dashboard and make the document no longer viewable.
 
 ### Language Switching
 
@@ -92,6 +96,7 @@ The UI supports Japanese and English.
 - The system stores private data in encrypted form.
 - Disclosure is not immediate; it depends on the configured threshold.
 - The intended model is collective approval in exceptional circumstances, not routine access to another member’s private data.
+- A target user who is still active can cancel a pending request against themselves, or end disclosure after it has been completed.
 - If you change your password, you will be asked to log in again.
 - Backup files are protected with the password you choose when exporting them.
 
@@ -428,10 +433,11 @@ The disclosure flow works like this:
 
 1. one user requests access to another user’s data
 2. the requester’s share for that target is recorded in `tmps/request/<target>.json`
-3. approval emails are sent to other eligible users
+3. approval emails are sent to other eligible users, and the target user is notified as well
 4. each approver follows an email link and, after login, contributes their share
 5. once the request holds at least `SHARE_T` shares, the request is considered viewable
 6. the disclosed document can then be reconstructed and displayed from the dashboard
+7. if the target user is still active, they may cancel the pending request or end disclosure later from their own dashboard
 
 The request file therefore acts as a temporary collection point for approved shares.
 

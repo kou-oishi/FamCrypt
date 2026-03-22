@@ -11,6 +11,11 @@ function request_file_path(string $target): string {
     return request_dir() . $target . '.json';
 }
 
+function delete_request_file(string $target): bool {
+    $path = request_file_path($target);
+    return !file_exists($path) || @unlink($path);
+}
+
 /** Encode a raw share (as produced by Shamir::split) to URL-safe Base64 for JSON. */
 function pack_request_share(string $rawShare): string {
     return rtrim(strtr(base64_encode($rawShare), '+/', '-_'), '=');

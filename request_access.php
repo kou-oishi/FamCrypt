@@ -91,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          .  "再リクエストする場合は、確認ダイアログでリセットを承認してください。<br>";
         } else {
             // Create fresh if: (no file) OR (expired) OR (forced reset), else reuse (triggered)
+            $createdFreshRequest = false;
             if (!$req || ($req && !$isTriggered && $age > $requestTTL) || ($isActive && $forceReset)) {
                 $req = [
                     'target'       => $target,
@@ -102,6 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
                 $sharesCount = 0;
                 $isTriggered = false;
+                $createdFreshRequest = true;
             }
 
             if ($isTriggered) {
@@ -122,6 +124,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($sharesCount >= $t_required) {
                     $req['triggered'] = true;
                     $isTriggered = true;
+                }
+
+                if ($createdFreshRequest) {
+                    $targetUserData = load_user($target);
+                    if ($targetUserData !== false) {
+                        $targetEmail = user_email($targetUserData, '');
+                        if ($targetEmail !== '') {
+                            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                            $basePath = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
+                            $dashboardUrl = "{$scheme}://{$host}{$basePath}/dashboard.php";
+                            $body = tr('request.target_notice_body', ['target' => $target, 'username' => $username], system_default_lang());
+                            $body = str_replace('__URL__', $dashboardUrl, $body);
+                            $body .= "\n\n" . tr('mailer.no_reply', [], system_default_lang()) . "\n" . SYSTEM_NAME;
+                            mail_auth_send_email(
+                                $targetEmail,
+                                tr('request.target_notice_subject', ['target' => $target], system_default_lang()),
+                                $body
+                            );
+                        }
+                    }
                 }
 
                 // Send approval emails to all except target and already-approved
