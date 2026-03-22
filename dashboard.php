@@ -1,22 +1,18 @@
 <?php
 // dashboard.php — Show actions and any viewable targets whose request reached threshold
-require_once 'session.php';
+require_once __DIR__ . '/app/support/session.php';
 require_login();
 
-require_once 'config.php';
-require_once 'config_utils.php';
-require_once 'request_utils.php';
+require_once __DIR__ . '/app/support/config.php';
+require_once __DIR__ . '/app/support/requests.php';
+require_once __DIR__ . '/app/support/users.php';
+require_once __DIR__ . '/app/support/page.php';
 
 $username     = $_SESSION['username'];
-$userFile     = __DIR__ . "/users/{$username}.json";
-$email        = '不明';
+$userData     = load_user($username);
+$email        = $userData !== false ? user_email($userData) : '不明';
 $REQUEST_TTL  = 86400; // 1 day
 $t_required   = get_share_t() ?? 2;
-
-if (file_exists($userFile)) {
-    $userData = json_decode(file_get_contents($userFile), true);
-    if (!empty($userData['email'])) $email = $userData['email'];
-}
 
 // Scan all request files: tmps/request/{target}.json
 $viewableTargets = [];
@@ -27,20 +23,15 @@ if (is_dir($requestDir)) {
         if (!$req) continue;
 
         $target = $req['target'] ?? null;
-        $createdAt = intval($req['created_at'] ?? 0);
-        if (!$target || $createdAt <= 0) continue;
+        if (!$target || request_age_seconds($req) === PHP_INT_MAX) continue;
 
         // TTL check
-        if (time() - $createdAt > $REQUEST_TTL) {
+        if (request_age_seconds($req) > $REQUEST_TTL) {
             @unlink($file);
             continue;
         }
 
-        // Threshold check
-        $countShares = isset($req['shares']) && is_array($req['shares']) ? count($req['shares']) : 0;
-        $triggered = !empty($req['triggered']) || ($countShares >= $t_required);
-
-        if ($triggered) {
+        if (request_is_triggered($req, $t_required)) {
             // Everyone can view once triggered
             $viewableTargets[] = $target;
         }
@@ -65,8 +56,8 @@ if (is_dir($requestDir)) {
 </head>
 <body>
 <div class="container">
-    <h2><?= htmlspecialchars($username) ?> のダッシュボード</h2>
-    <p class="email">あなたのメールアドレス：<?= htmlspecialchars($email) ?></p>
+    <h2><?= h($username) ?> のダッシュボード</h2>
+    <p class="email">あなたのメールアドレス：<?= h($email) ?></p>
 
     <ul class="menu">
         <li><a href="edit.php">秘密ファイルを編集する</a></li>
@@ -79,9 +70,9 @@ if (is_dir($requestDir)) {
             <?php foreach ($viewableTargets as $t): ?>
                 <li>
                     <form method="GET" action="request_view.php" style="display:inline;">
-                        <input type="hidden" name="target" value="<?= htmlspecialchars($t) ?>">
+                        <input type="hidden" name="target" value="<?= h($t) ?>">
                         <button type="submit" class="menu-link view-button">
-                            <?= htmlspecialchars($t) ?> のファイルを表示する
+                            <?= h($t) ?> のファイルを表示する
                         </button>
                     </form>
                 </li>

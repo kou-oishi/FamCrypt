@@ -1,6 +1,33 @@
 #!/bin/bash
 
-cfgfile=config.php
+set -euo pipefail
+
+print_usage() {
+  cat <<'EOF'
+Usage:
+  ./scripts/init.sh
+  ./scripts/init.sh --help
+
+Description:
+  Create config.php from the built-in template and install Composer dependencies.
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  print_usage
+  exit 0
+fi
+
+if [[ $# -gt 0 ]]; then
+  echo "Unknown argument: $1" >&2
+  echo >&2
+  print_usage >&2
+  exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+cfgfile="$ROOT_DIR/config.php"
 echo "Generating the configuration file at $cfgfile"
 cat > $cfgfile <<"EOF"
 <?php
@@ -27,6 +54,7 @@ EOF
 
 
 echo "Installing the necessary libraries with composer."
+cd "$ROOT_DIR"
 composer update
 composer init --no-interaction \
   --name=kou/shamir-secure-store \

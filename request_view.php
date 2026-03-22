@@ -4,12 +4,13 @@
 // - CSS/markup aligned to basic-style.css
 // - Logic (reconstruct/decrypt) is unchanged from the working version.
 
-require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/app/support/session.php';
 require_login();
 
-require_once __DIR__ . '/config_utils.php';
-require_once __DIR__ . '/request_utils.php';
-require_once __DIR__ . '/crypto_utils.php';
+require_once __DIR__ . '/app/support/config.php';
+require_once __DIR__ . '/app/support/requests.php';
+require_once __DIR__ . '/app/support/crypto.php';
+require_once __DIR__ . '/app/support/page.php';
 
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
@@ -20,76 +21,49 @@ $t_required  = get_share_t() ?? 2;
 // Validate target
 $target = $_GET['target'] ?? '';
 if (!preg_match('/^[A-Za-z0-9_\-]+$/', $target)) {
-    http_response_code(400);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>Invalid target.</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
+    abort_with_status_page(400, '開示データ閲覧エラー', 'Invalid target.');
 }
 
 // Load request JSON
-$requestPath = request_dir() . "{$target}.json";
+$requestPath = request_file_path($target);
 $req = load_request_json($requestPath);
 if (!$req) {
-    http_response_code(404);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>リクエストが見つかりません。</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
+    abort_with_status_page(404, '開示データ閲覧エラー', 'リクエストが見つかりません。');
 }
 
 // Threshold check (ignore TTL if met)
-$storedMap = is_array($req['shares'] ?? null) ? $req['shares'] : [];
-if (count($storedMap) < $t_required && empty($req['triggered'])) {
-    http_response_code(403);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>まだ閲覧可能な状態ではありません。</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
+if (!request_is_triggered($req, $t_required)) {
+    abort_with_status_page(403, '開示データ閲覧エラー', 'まだ閲覧可能な状態ではありません。');
 }
 
 // Decode shares back to the original share strings for Shamir::reconstruct()
-$rawShares = [];
-foreach ($storedMap as $who => $val) {
-    if (!is_string($val)) continue;
-    $raw = unpack_request_share($val); // keep utils behavior as-is
-    if (is_string($raw) && $raw !== '') $rawShares[] = $raw;
-}
+$rawShares = unpack_request_share_values($req);
 
 // Ensure we still have >= t shares after decoding
 if (count($rawShares) < $t_required) {
-    http_response_code(500);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>鍵の再構成に必要なshare数が不足しています。</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
+    abort_with_status_page(500, '開示データ閲覧エラー', '鍵の再構成に必要なshare数が不足しています。');
 }
 
-// Reconstruct hex key and convert to 32-byte binary
-try {
-    $hexK = \Unitpay\Shamir\Shamir::reconstruct($rawShares);
-} catch (Throwable $e) {
-    error_log("request_view reconstruct error: " . $e->getMessage());
-    http_response_code(500);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>鍵の再構成に失敗しました。</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
-}
-$k_data = @hex2bin($hexK);
-if ($k_data === false || strlen($k_data) !== 32) {
-    error_log("request_view: reconstructed secret is not 32 bytes");
-    http_response_code(500);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>鍵の再構成に失敗しました。</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
+// Reconstruct K_data
+$k_data = reconstruct_kdata_from_shares($rawShares);
+if ($k_data === null) {
+    abort_with_status_page(500, '開示データ閲覧エラー', '鍵の再構成に失敗しました。');
 }
 
 // Decrypt user's HTML (may be empty string if never saved)
 $plaintext = decrypt_user_data($target, $k_data);
 if ($plaintext === null) {
-    http_response_code(500);
-    die("<!DOCTYPE html><html><head><meta charset='UTF-8'><link href='assets/css/basic-style.css' rel='stylesheet'></head><body><div class='container'><div class='error'>データの復号に失敗しました。</div><ul class='menu'><li><a class='menu-link' href='dashboard.php'>ダッシュボードへ戻る</a></li></ul></div></body></html>");
+    abort_with_status_page(500, '開示データ閲覧エラー', 'データの復号に失敗しました。');
 }
 
 // Prepare safe JSON handoff for the client script (same pattern as edit.php)
-$initialJson = json_encode(
-    (string)$plaintext,
-    JSON_UNESCAPED_UNICODE
-    | JSON_HEX_TAG
-    | JSON_HEX_AMP
-    | JSON_HEX_APOS
-    | JSON_HEX_QUOT
-);
+$initialJson = json_string_for_script((string)$plaintext);
 ?>
 <!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<title><?= htmlspecialchars($target) ?> の開示データ</title>
+<title><?= h($target) ?> の開示データ</title>
 
 <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
 <link href="assets/css/basic-style.css" rel="stylesheet">
@@ -114,7 +88,7 @@ $initialJson = json_encode(
 <body>
 
 <div class="container viewer-card">
-  <h2><?= htmlspecialchars($target) ?> の開示データ（読み取り専用） <span class="badge-ok">閲覧可能</span></h2>
+  <h2><?= h($target) ?> の開示データ（読み取り専用） <span class="badge-ok">閲覧可能</span></h2>
 
   <div id="viewer"></div>
   <div id="view-status" class="muted"></div>

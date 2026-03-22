@@ -4,11 +4,11 @@
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-require_once __DIR__ . '/vendor/autoload.php';
-require_once __DIR__ . '/config_utils.php';
+require_once dirname(__DIR__) . '/bootstrap.php';
+require_once __DIR__ . '/config.php';
 
 // Directory to store temporary tokens
-define('MAIL_AUTH_TMPDIR', __DIR__ . '/tmps/email');
+define('MAIL_AUTH_TMPDIR', mail_auth_tmp_dir());
 // Ensure tmp dir exists
 if (!is_dir(MAIL_AUTH_TMPDIR)) {
     mkdir(MAIL_AUTH_TMPDIR, 0700, true);

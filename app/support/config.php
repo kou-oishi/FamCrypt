@@ -6,12 +6,14 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/bootstrap.php';
+
 // Load define-only config (fatal if missing, by design)
-require_once __DIR__ . '/config.php';
+require_once APP_ROOT . '/config.php';
 
 /** Absolute path to config.php (used by updater) */
 function config_path(): string {
-    return __DIR__ . '/config.php';
+    return APP_ROOT . '/config.php';
 }
 
 /**

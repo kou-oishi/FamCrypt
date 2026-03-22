@@ -1,8 +1,10 @@
 <?php
 // chg_mail_confirm.php (email change confirmation page)
-require_once 'session.php';
+require_once __DIR__ . '/app/support/session.php';
 require_login();
-require_once 'mail_auth.php';
+require_once __DIR__ . '/app/support/mail_auth.php';
+require_once __DIR__ . '/app/support/users.php';
+require_once __DIR__ . '/app/support/page.php';
 
 $token = $_GET['token'] ?? '';
 $error = '';
@@ -19,17 +21,18 @@ if (!$token) {
         $error = "Token does not match the logged-in user.";
     } else {
         // Update user's email address
-        $userFile = __DIR__ . "/users/{$data['username']}.json";
-        if (!file_exists($userFile)) {
+        $userData = load_user($data['username']);
+        if ($userData === false) {
             $error = "User data not found.";
         } else {
-            $userData = json_decode(file_get_contents($userFile), true);
             $userData['email'] = $data['new_email'];
-            file_put_contents($userFile, json_encode($userData, JSON_PRETTY_PRINT));
+            if (!save_user($data['username'], $userData)) {
+                $error = "Failed to update email address.";
+            } else {
+                mail_auth_invalidate_token($token);
 
-            mail_auth_invalidate_token($token);
-
-            $message = "Your email address has been updated successfully.";
+                $message = "Your email address has been updated successfully.";
+            }
         }
     }
 }
@@ -40,21 +43,23 @@ if (!$token) {
 <head>
 <meta charset="UTF-8" />
 <title>メールアドレス変更の承認</title>
-<link href="assets/css/edit-style.css" rel="stylesheet" />
+<link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
 
 <h2>メールアドレス変更を承認しました。</h2>
 
+<div class="container">
 <?php if ($error): ?>
-    <div class="error"><?=htmlspecialchars($error)?></div>
+    <div class="error"><?= h($error) ?></div>
 <?php else: ?>
-    <div class="message"><?=htmlspecialchars($message)?></div>
+    <div class="message"><?= h($message) ?></div>
 <?php endif; ?>
 
 <ul class="menu">
     <li><a href="dashboard.php" class="menu-link">ダッシュボードに戻る</a></li>
 </ul>
+</div>
 
 </body>
 </html>

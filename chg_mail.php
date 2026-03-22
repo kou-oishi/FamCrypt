@@ -1,20 +1,17 @@
 <?php
 // chg_mail.php (email change request page)
-require_once 'session.php';
+require_once __DIR__ . '/app/support/session.php';
 require_login();
-require_once 'mail_auth.php';
+require_once __DIR__ . '/app/support/mail_auth.php';
+require_once __DIR__ . '/app/support/users.php';
+require_once __DIR__ . '/app/support/page.php';
 
 $username = $_SESSION['username'];
-$userFile = __DIR__ . "/users/{$username}.json";
-
-if (file_exists($userFile)) {
-    $userData = json_decode(file_get_contents($userFile), true);
-    if (!empty($userData['email'])) $email = $userData['email'];
-} else {
-    die("User data not found.");
+$userData = load_user($username);
+if ($userData === false) {
+    abort_with_status_page(404, 'メールアドレス変更', 'ユーザーデータが見つかりません。');
 }
-
-$userData = json_decode(file_get_contents($userFile), true);
+$email = user_email($userData);
 
 $error = '';
 $message = '';
@@ -66,20 +63,20 @@ EOD
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Change Email Address - <?=htmlspecialchars($username)?></title>
+<title>Change Email Address - <?= h($username) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>
 <body>
 
 <div class="container">
-    <h2><?=htmlspecialchars($username)?>のメールアドレスを更新する。</h2>
-    <p class="email">あなたのメールアドレス：<?= htmlspecialchars($email) ?></p>
+    <h2><?= h($username) ?>のメールアドレスを更新する。</h2>
+    <p class="email">あなたのメールアドレス：<?= h($email) ?></p>
     
     <?php if ($error): ?>
-        <div class="error"><?=htmlspecialchars($error)?></div>
+        <div class="error"><?= h($error) ?></div>
     <?php endif; ?>
     <?php if ($message): ?>
-        <div class="message"><?=htmlspecialchars($message)?></div>
+        <div class="message"><?= h($message) ?></div>
     <?php endif; ?>
 
     <form method="POST" class="form">

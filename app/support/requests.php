@@ -1,8 +1,14 @@
 <?php
 // request_utils.php — JSON I/O and share (de)serialisation helpers
 
+require_once dirname(__DIR__) . '/bootstrap.php';
+
 function request_dir(): string {
-    return __DIR__ . '/tmps/request/';
+    return request_storage_dir();
+}
+
+function request_file_path(string $target): string {
+    return request_dir() . $target . '.json';
 }
 
 /** Encode a raw share (as produced by Shamir::split) to URL-safe Base64 for JSON. */
@@ -52,4 +58,39 @@ function save_request_json_atomic(string $path, array $data): bool {
     if ($json === false) return false;
     if (file_put_contents($tmp, $json) === false) return false;
     return rename($tmp, $path);
+}
+
+function request_share_count(array $request): int {
+    $shares = $request['shares'] ?? null;
+    return is_array($shares) ? count($shares) : 0;
+}
+
+function request_is_triggered(array $request, int $threshold): bool {
+    return !empty($request['triggered']) || request_share_count($request) >= $threshold;
+}
+
+function request_age_seconds(array $request): int {
+    $createdAt = (int)($request['created_at'] ?? 0);
+    return $createdAt > 0 ? time() - $createdAt : PHP_INT_MAX;
+}
+
+function request_is_active(array $request, int $ttlSeconds, int $threshold): bool {
+    return !request_is_triggered($request, $threshold) && request_age_seconds($request) <= $ttlSeconds;
+}
+
+function unpack_request_share_values(array $request): array {
+    $rawShares = [];
+    $storedMap = is_array($request['shares'] ?? null) ? $request['shares'] : [];
+    foreach ($storedMap as $value) {
+        if (!is_string($value)) {
+            continue;
+        }
+
+        $raw = unpack_request_share($value);
+        if (is_string($raw) && $raw !== '') {
+            $rawShares[] = $raw;
+        }
+    }
+
+    return $rawShares;
 }

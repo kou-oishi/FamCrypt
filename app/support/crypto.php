@@ -1,8 +1,8 @@
 <?php
 // crypto_utils.php — Common cryptographic utilities
 
-// add this at the very top
-require_once __DIR__ . '/vendor/autoload.php';
+require_once dirname(__DIR__) . '/bootstrap.php';
+require_once __DIR__ . '/users.php';
 use Unitpay\Shamir\Shamir;
 
 /**
@@ -181,17 +181,17 @@ function encrypt_user_data(string $username, string $k_data, string $plaintext):
     $ct     = openssl_encrypt($plaintext, $cipher, $k_data, OPENSSL_RAW_DATA, $iv);
     if ($ct === false) return false;
     $blob   = $iv . $ct;
-    $path   = __DIR__ . "/data/{$username}.dat";
+    $path   = data_file_path($username);
     return file_put_contents($path, $blob) !== false; // write raw binary
 }
 
 /**
- * Decrypt user's data from data/{username}.dat using K_data (binary or legacy base64).
+ * Decrypt user's data from userdata/data/{username}.dat using K_data (binary or legacy base64).
  * - Supports both raw binary (IV||CT) and legacy base64(IV||CT).
  * Returns plaintext string or null on failure.
  */
 function decrypt_user_data(string $username, string $k_data): ?string {
-    $path = __DIR__ . "/data/{$username}.dat";
+    $path = data_file_path($username);
     if (!file_exists($path)) return null;
     $raw = file_get_contents($path);
     if ($raw === false) return null;
@@ -213,23 +213,6 @@ function decrypt_user_data(string $username, string $k_data): ?string {
 
     $pt = openssl_decrypt($ct, $cipher, $k_data, OPENSSL_RAW_DATA, $iv);
     return ($pt === false) ? null : $pt;
-}
-
-/**
- * Load user data JSON
- */
-function load_user(string $username): array|false {
-    $file = __DIR__ . "/users/{$username}.json";
-    if (!file_exists($file)) return false;
-    return json_decode(file_get_contents($file), true);
-}
-
-/**
- * Save user data JSON
- */
-function save_user(string $username, array $data): bool {
-    $file = __DIR__ . "/users/{$username}.json";
-    return file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) !== false;
 }
 
 /**
@@ -269,23 +252,20 @@ function reconstruct_own_kdata(array $userData, $rsaPrivKey): ?string {
 }
 
 /**
- * Reconstruct binary K_data (32 bytes) from an array of hex shares.
- * - $hexShares: array of share strings (hex). Order doesn't matter; they will be reindexed.
+ * Reconstruct binary K_data (32 bytes) from an array of Shamir shares.
+ * - Shares are kept as raw strings because the library output may contain binary bytes.
  * - Returns 32-byte binary key on success, or null on failure.
  */
-function reconstruct_kdata_from_hex_shares(array $hexShares): ?string {
+function reconstruct_kdata_from_shares(array $shares): ?string {
     $clean = [];
-    foreach ($hexShares as $h) {
-        if (!is_string($h) || $h === '') continue;
-        $h = strtolower(trim($h));
-        if (!ctype_xdigit($h) || (strlen($h) % 2 !== 0)) {
-            error_log("reconstruct_kdata_from_hex_shares: invalid hex share skipped");
+    foreach ($shares as $share) {
+        if (!is_string($share) || $share === '') {
             continue;
         }
-        $clean[] = $h;
+        $clean[] = $share;
     }
     if (count($clean) === 0) {
-        error_log("reconstruct_kdata_from_hex_shares: no valid shares");
+        error_log("reconstruct_kdata_from_shares: no valid shares");
         return null;
     }
     $shares0 = array_values($clean);
@@ -296,7 +276,7 @@ function reconstruct_kdata_from_hex_shares(array $hexShares): ?string {
         if ($bin === false || strlen($bin) !== 32) return null;
         return $bin;
     } catch (Throwable $e) {
-        error_log("reconstruct_kdata_from_hex_shares: " . $e->getMessage());
+        error_log("reconstruct_kdata_from_shares: " . $e->getMessage());
         return null;
     }
 }

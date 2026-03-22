@@ -1,3 +1,4 @@
+#!/usr/bin/env php
 <?php
 // reset_shamir.php — Regenerate per-user K_data and distribute shares (RSA-only).
 // Policy:
@@ -8,23 +9,54 @@
 // - For the target T: also create self_shares[T] as t-of-t, encrypted with T's RSA public key.
 // - Deprecated fields (e.g., encshares_password) are removed.
 // - Additionally (as requested):
-//   - Recreate data/{user}.dat as an empty encrypted file using the NEW K_data[T].
+//   - Recreate userdata/data/{user}.dat as an empty encrypted file using the NEW K_data[T].
 //   - Purge all files under tmps/request/ (clear disclosure requests).
 
-require_once __DIR__ . '/../crypto_utils.php';
-require_once __DIR__ . '/../config_utils.php';
-
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../app/support/crypto.php';
+require_once __DIR__ . '/../app/support/config.php';
 use Unitpay\Shamir\Shamir;
 
+function print_usage(): void {
+    $script = basename(__FILE__);
+    echo <<<TXT
+Usage:
+  php scripts/{$script} [--threshold=<n>]
+  php scripts/{$script} --help
+
+Description:
+  Regenerate per-user K_data, redistribute Shamir shares, reset encrypted data files,
+  and purge pending disclosure requests.
+
+Options:
+  --threshold=<n>  Override the reconstruction threshold. Defaults to max(2, user_count - 1).
+  -h, --help       Show this help message.
+
+TXT;
+}
+
+$args = $argv;
+array_shift($args);
+
+foreach ($args as $arg) {
+    if ($arg === '-h' || $arg === '--help') {
+        print_usage();
+        exit(0);
+    }
+    if (!preg_match('/^--threshold=(\d+)$/', $arg)) {
+        fwrite(STDERR, "Unknown argument: {$arg}\n\n");
+        print_usage();
+        exit(1);
+    }
+}
+
 // --- Ensure directories exist (best-effort) ---
-$dataDir    = __DIR__ . '/../data/';
-$requestDir = __DIR__ . '/../tmps/request/';
+$dataDir    = data_storage_dir();
+$requestDir = request_storage_dir();
 if (!is_dir($dataDir))    @mkdir($dataDir,    0750, true);
 if (!is_dir($requestDir)) @mkdir($requestDir, 0700, true);
 
 // --- Load users ---
-$usersDir  = __DIR__ . '/../users/';
+$usersDir  = user_storage_dir();
 $userFiles = glob($usersDir . '*.json');
 $users = [];
 foreach ($userFiles as $file) {
@@ -49,7 +81,7 @@ foreach ($argv as $arg) {
 if ($t === null) $t = max(2, $n - 1);
 echo "Generating shares with n=$n, t=$t\n";
 
-// --- For each target T: create K_data[T], split, distribute, and recreate data/T.dat ---
+// --- For each target T: create K_data[T], split, distribute, and recreate userdata/data/T.dat ---
 foreach ($names as $tIdx => $target) {
     $kData = random_bytes(32);             // 32 bytes AES-256 key
     $hexK  = bin2hex($kData);
@@ -95,7 +127,7 @@ foreach ($names as $tIdx => $target) {
         echo "Skip self_shares for {$target}: bad public key\n";
     }
 
-    // 3) Recreate data/{target}.dat with EMPTY content encrypted by NEW K_data[T]
+    // 3) Recreate userdata/data/{target}.dat with EMPTY content encrypted by NEW K_data[T]
     $dataPath = $dataDir . $target . '.dat';
     if (file_exists($dataPath)) @unlink($dataPath); // ensure reset
     if (!encrypt_user_data($target, $kData, '')) {

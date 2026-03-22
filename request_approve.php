@@ -3,19 +3,20 @@
 // - Approver must login and match the token's approver
 // - Adds approver's share (hex) to the request JSON
 // - Marks triggered if SHARE_T reached
-require_once 'session.php';
-require_once 'mail_auth.php';
-require_once 'config_utils.php';
-require_once 'request_utils.php';
+require_once __DIR__ . '/app/support/session.php';
+require_once __DIR__ . '/app/support/mail_auth.php';
+require_once __DIR__ . '/app/support/config.php';
+require_once __DIR__ . '/app/support/requests.php';
+require_once __DIR__ . '/app/support/page.php';
 
 $REQUEST_TTL = 86400;
 $t_required  = get_share_t() ?? 2;
 
 $token = $_GET['token'] ?? '';
-$data  = mail_auth_validate_token($token, 3600);
+$data  = mail_auth_validate_token($token);
 
 if (!$data || ($data['type'] ?? '') !== 'approval') {
-    die("<h1 style='color:red;'>無効または期限切れのトークンです。</h1>");
+    abort_with_status_page(400, '承認エラー', '無効または期限切れのトークンです。', 'index.php', 'ログイン画面へ戻る');
 }
 
 $_SESSION['pending_approval'] = $data;
@@ -27,25 +28,27 @@ if (!is_logged_in()) {
 // After login
 $approval = $_SESSION['pending_approval'] ?? null;
 unset($_SESSION['pending_approval']);
-if (!$approval) die("<h1 style='color:red;'>承認情報が見つかりません。</h1>");
+if (!$approval) abort_with_status_page(400, '承認エラー', '承認情報が見つかりません。');
 
 $approver   = $_SESSION['username'];
 $expected   = $approval['approver'] ?? '';
 $targetUser = $approval['target'] ?? '';
-if ($approver !== $expected) die("<h1 style='color:red;'>このリンクはあなたには無効です。</h1>");
-if ($targetUser === '')     die("<h1 style='color:red;'>対象ユーザー情報が不正です。</h1>");
+if ($approver !== $expected) abort_with_status_page(403, '承認エラー', 'このリンクはあなたには無効です。');
+if ($targetUser === '')     abort_with_status_page(400, '承認エラー', '対象ユーザー情報が不正です。');
 
-$requestPath = request_dir() . "{$targetUser}.json";
+$requestPath = request_file_path($targetUser);
 $req = load_request_json($requestPath);
-if (!$req) die("<h1 style='color:red;'>該当するリクエストが見つかりません。</h1>");
+if (!$req) abort_with_status_page(404, '承認エラー', '該当するリクエストが見つかりません。');
 
-$age = time() - intval($req['created_at'] ?? 0);
-if ($age > $REQUEST_TTL) { @unlink($requestPath); die("<h1 style='color:red;'>リクエストは期限切れのため破棄されました。</h1>"); }
+if (request_age_seconds($req) > $REQUEST_TTL) {
+    @unlink($requestPath);
+    abort_with_status_page(410, '承認エラー', 'リクエストは期限切れのため破棄されました。');
+}
 
 $approvedBefore = isset($req['approvals'][$approver]) || isset($req['shares'][$approver]);
 if (!$approvedBefore) {
     if (!isset($_SESSION['my_shares'][$targetUser])) {
-        die("<h1 style='color:red;'>対象ユーザーの share がセッションにありません。再ログインしてください。</h1>");
+        abort_with_status_page(400, '承認エラー', '対象ユーザーの share がセッションにありません。再ログインしてください。');
     }
     // <<<<<< CHANGED: store as URL-safe base64 >>>>>>
     $raw = (string)$_SESSION['my_shares'][$targetUser];
@@ -53,8 +56,8 @@ if (!$approvedBefore) {
     $req['shares'][$approver]    = pack_request_share($raw);
 }
 
-// Threshold check (unchanged)
-$approvedCount = isset($req['shares']) && is_array($req['shares']) ? count($req['shares']) : 0;
+// Threshold check
+$approvedCount = request_share_count($req);
 if ($approvedCount >= $t_required) $req['triggered'] = true;
 
 // Save
@@ -70,7 +73,7 @@ save_request_json_atomic($requestPath, $req);
 <body>
 <div class="container">
     <h2>情報開示の承認</h2>
-    <p>あなた（<?= htmlspecialchars($approver) ?>）は <strong><?= htmlspecialchars($targetUser) ?></strong> さんの情報開示を承認しました。</p>
+    <p>あなた（<?= h($approver) ?>）は <strong><?= h($targetUser) ?></strong> さんの情報開示を承認しました。</p>
     <p>現在の承認者数： <strong><?= (int)$approvedCount ?> / <?= (int)$t_required ?></strong></p>
     <?php if (!empty($req['triggered'])): ?>
         <p style="color:green;">※ しきい値に達しました。ダッシュボードから閲覧できます。</p>

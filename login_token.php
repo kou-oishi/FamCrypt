@@ -2,8 +2,8 @@
 // login_token.php — confirm login via emailed token (modern flow)
 // UI strings: Japanese; Comments: English only
 
-require_once __DIR__ . '/session.php';
-require_once __DIR__ . '/mail_auth.php';
+require_once __DIR__ . '/app/support/session.php';
+require_once __DIR__ . '/app/support/mail_auth.php';
 
 $error = '';
 
@@ -13,7 +13,7 @@ if (!$token) {
     $error = "トークンが指定されていません。";
 } else {
     // Validate token (default 10 minutes)
-    $data = mail_auth_validate_token($token, 600);
+    $data = mail_auth_validate_token($token);
     if (!$data || !isset($data['username'], $data['password'])) {
         $error = "トークンが無効、または有効期限が切れています。";
     } else {

@@ -2,8 +2,9 @@
 // edit.php — Edit own secure data with K_data + Encrypted backup export/import + Autosave + Image attach
 // UI strings: Japanese; Comments: English only
 
-require_once __DIR__ . '/session.php';
-require_once __DIR__ . '/crypto_utils.php';
+require_once __DIR__ . '/app/support/session.php';
+require_once __DIR__ . '/app/support/crypto.php';
+require_once __DIR__ . '/app/support/page.php';
 require_login();
 
 // Read session values early
@@ -147,13 +148,13 @@ if (isset($_GET['action']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ---------- Normal page rendering ----------
-$dataDir  = __DIR__ . '/data';
+$dataDir  = rtrim(data_storage_dir(), '/');
 $saveMessage = '';
 $plaintext   = '';
 
 if (!is_dir($dataDir)) {
     if (!mkdir($dataDir, 0750, true)) {
-        die("<h1 style='color:red;'>エラー: ファイル保存用の領域が作成できません。管理者にご連絡ください。</h1>");
+        abort_with_status_page(500, '編集エラー', 'ファイル保存用の領域が作成できません。管理者にご連絡ください。');
     }
 }
 
@@ -161,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Save new text encrypted with K_data
     $newText = $_POST['new_text'] ?? '';
     if (!encrypt_user_data($username, $kdata, $newText)) {
-        die("<h1 style='color:red;'>エラー: ファイルに書き込みできません。管理者にご連絡ください。</h1>");
+        abort_with_status_page(500, '編集エラー', 'ファイルに書き込みできません。管理者にご連絡ください。');
     }
     $plaintext   = $newText;
     $saveMessage = "保存しました。";
@@ -175,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<title><?=htmlspecialchars($username)?> の秘密データを編集</title>
+<title><?= h($username) ?> の秘密データを編集</title>
 <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
 <link href="assets/css/basic-style.css" rel="stylesheet">
 <link href="assets/css/edit-style.css" rel="stylesheet">
@@ -183,14 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!-- Safe initial data handoff to JS -->
 <script id="initial-html" type="application/json">
 <?php
-echo json_encode(
-    $plaintext,
-    JSON_UNESCAPED_UNICODE
-    | JSON_HEX_TAG
-    | JSON_HEX_AMP
-    | JSON_HEX_APOS
-    | JSON_HEX_QUOT
-);
+echo json_string_for_script($plaintext);
 ?>
 </script>
 
@@ -202,10 +196,10 @@ echo json_encode(
 <body>
 
 <div class="container">
-  <h2><?=htmlspecialchars($username)?> の秘密データを編集</h2>
+  <h2><?= h($username) ?> の秘密データを編集</h2>
 
   <?php if ($saveMessage): ?>
-    <div class="message"><?= htmlspecialchars($saveMessage) ?></div>
+    <div class="message"><?= h($saveMessage) ?></div>
   <?php endif; ?>
 
   <form method="POST" id="editForm">

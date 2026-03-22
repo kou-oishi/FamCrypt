@@ -8,15 +8,17 @@
 // - Do NOT delete by TTL here; Dashboard will handle expiry display later.
 // - Comments in English only.
 
-require_once 'session.php';
+require_once __DIR__ . '/app/support/session.php';
 require_login();
 
-require_once 'config_utils.php';
-require_once 'mail_auth.php';
-require_once 'request_utils.php';
+require_once __DIR__ . '/app/support/config.php';
+require_once __DIR__ . '/app/support/mail_auth.php';
+require_once __DIR__ . '/app/support/requests.php';
+require_once __DIR__ . '/app/support/users.php';
+require_once __DIR__ . '/app/support/page.php';
 
 $username    = $_SESSION['username'];
-$userDir     = __DIR__ . '/users/';
+$userDir     = user_storage_dir();
 $requestDir  = request_dir();
 $requestTTL  = (int) (REQUEST_TTL * 3600.0); // seconds; used only to decide "active" vs "expired" here
 $t_required  = get_share_t() ?? 2;
@@ -45,11 +47,9 @@ foreach ($users as $targetCandidate) {
     if (!$req) continue;
 
     $initiator = $req['initiator'];
-    $created   = (int)($req['created_at'] ?? 0);
-    $age       = ($created > 0) ? (time() - $created) : PHP_INT_MAX;
-
-    $sharesCount = isset($req['shares']) && is_array($req['shares']) ? count($req['shares']) : 0;
-    $triggered   = !empty($req['triggered']) || ($sharesCount >= $t_required);
+    $age        = request_age_seconds($req);
+    $sharesCount = request_share_count($req);
+    $triggered   = request_is_triggered($req, $t_required);
     
     if ($triggered) {
         $triggeredTargets[$targetCandidate] = true;
@@ -75,17 +75,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!isset($_SESSION['my_shares'][$target])) {
         $error .= '対象ユーザーの share がセッションにありません。再ログインしてください。<br>';
     } else {
-        $requestFile = $requestDir . $target . '.json';
+        $requestFile = request_file_path($target);
         $now = time();
 
         // Load (no TTL deletion)
         $req = load_request_json($requestFile);
-        $created = (int)($req['created_at'] ?? 0);
-        $age     = ($created > 0) ? (time() - $created) : PHP_INT_MAX;
-
-        $sharesCount = isset($req['shares']) && is_array($req['shares']) ? count($req['shares']) : 0;
-        $isTriggered = !empty($req['triggered']) || ($sharesCount >= $t_required);
-        $isActive    = !$isTriggered && ($req && $age <= $requestTTL);
+        $age         = $req ? request_age_seconds($req) : PHP_INT_MAX;
+        $sharesCount = $req ? request_share_count($req) : 0;
+        $isTriggered = $req ? request_is_triggered($req, $t_required) : false;
+        $isActive    = $req ? request_is_active($req, $requestTTL, $t_required) : false;
 
         // If active and not forced, do NOT reset; show info and return
         if ($isActive && !$forceReset) {
@@ -120,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Threshold check
-                $sharesCount = count($req['shares']);
+                $sharesCount = request_share_count($req);
                 if ($sharesCount >= $t_required) {
                     $req['triggered'] = true;
                     $isTriggered = true;
@@ -131,10 +129,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($other === $target) continue;
                     if (isset($req['approvals'][$other])) continue;
 
-                    $udPath = $userDir . $other . '.json';
-                    if (!file_exists($udPath)) continue;
-                    $ud = json_decode(file_get_contents($udPath), true);
-                    $email = $ud['email'] ?? '';
+                    $ud = load_user($other);
+                    if ($ud === false) continue;
+                    $email = user_email($ud, '');
                     if (!$email) continue;
 
                     auto_mail_send([
@@ -198,8 +195,8 @@ $activeMap = array_fill_keys(array_keys($activeTargets), true);
         <label class="form-label">対象ユーザーを選択：</label><br>
         <?php foreach ($users as $u): ?>
             <label>
-                <input type="radio" name="target_user" value="<?= htmlspecialchars($u) ?>" required>
-                <?= htmlspecialchars($u) ?>
+                <input type="radio" name="target_user" value="<?= h($u) ?>" required>
+                <?= h($u) ?>
                 <?php if (isset($triggeredTargets[$u])): ?>
                     <span class="muted">（成立済み）</span>
                 <?php elseif (isset($activeTargets[$u])): ?>

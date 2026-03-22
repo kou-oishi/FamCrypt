@@ -1,8 +1,10 @@
 <?php
 // index.php — login page
-require_once 'session.php';
-require_once 'config_utils.php';
-require_once 'mail_auth.php';
+require_once __DIR__ . '/app/support/session.php';
+require_once __DIR__ . '/app/support/config.php';
+require_once __DIR__ . '/app/support/mail_auth.php';
+require_once __DIR__ . '/app/support/users.php';
+require_once __DIR__ . '/app/support/page.php';
 
 $systemName = SYSTEM_NAME;
 
@@ -19,12 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
 
-    $userFile = __DIR__ . "/users/{$username}.json";
-    if (!file_exists($userFile)) {
+    $userData = load_user($username);
+    if ($userData === false) {
         $error = 'ユーザーが見つかりません。';
     } else {
-        $userData = json_decode(file_get_contents($userFile), true);
-
         if (!password_verify($password, $userData['password_hash'])) {
             $error = 'パスワードが正しくありません。';
         } else {
@@ -79,19 +79,19 @@ EOD
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>ログイン - <?= htmlspecialchars($systemName) ?></title>
+<title>ログイン - <?= h($systemName) ?></title>
 <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
 <body>
 
 <div class="container">
-    <h2><?= htmlspecialchars($systemName) ?> へログイン</h2>
+    <h2><?= h($systemName) ?> へログイン</h2>
 
     <?php if (!empty($message)): ?>
-        <div class="message"><?= htmlspecialchars($message) ?></div>
+        <div class="message"><?= h($message) ?></div>
     <?php endif; ?>
     <?php if (!empty($error)): ?>
-        <div class="error"><?= htmlspecialchars($error) ?></div>
+        <div class="error"><?= h($error) ?></div>
     <?php endif; ?>
 
     <form method="POST" class="form">

@@ -2,8 +2,9 @@
 // chg_passwd.php — Change password and re-encrypt password-protected materials
 // UI strings: Japanese; Comments: English only
 
-require_once __DIR__ . '/session.php';
-require_once __DIR__ . '/crypto_utils.php';
+require_once __DIR__ . '/app/support/session.php';
+require_once __DIR__ . '/app/support/crypto.php';
+require_once __DIR__ . '/app/support/page.php';
 require_login();
 
 $username = $_SESSION['username'];
@@ -98,15 +99,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<title><?=htmlspecialchars($username)?> のパスワード変更</title>
+<title><?= h($username) ?> のパスワード変更</title>
 <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
 <body>
 <div class="container">
-    <h2><?=htmlspecialchars($username)?> のパスワード変更</h2>
+    <h2><?= h($username) ?> のパスワード変更</h2>
 
     <?php if ($error): ?>
-        <div class="error"><?= htmlspecialchars($error) ?></div>
+        <div class="error"><?= h($error) ?></div>
     <?php endif; ?>
 
     <form method="POST" class="form">
