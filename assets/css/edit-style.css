@@ -1,28 +1,49 @@
-body {
-    font-family: Arial, sans-serif;
-    margin: 2em;
-}
-
-
 body > .container {
-    max-width: none !important;
-    margin: 0 12px !important;
-    padding-top: 1rem !important;
-}  
-  
-
-h2 {
-    margin-bottom: 1em;
+    width: min(100%, 1040px) !important;
 }
 
 #editor-container {
-    height: 700px;
-    max-height: 50vh;
+    min-height: 420px;
+    height: 62vh;
     overflow-y: auto;
-    background: white;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 12px;
-    box-sizing: border-box;
-  }
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(24, 32, 43, 0.14);
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.ql-toolbar.ql-snow {
+    border: 1px solid rgba(24, 32, 43, 0.14) !important;
+    border-bottom: none !important;
+    border-radius: 18px 18px 0 0;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(8px);
+}
+
+.ql-container.ql-snow {
+    border: 1px solid rgba(24, 32, 43, 0.14) !important;
+    border-radius: 0 0 18px 18px;
+    font-size: 1rem;
+}
+
+.ql-editor {
+    min-height: 360px;
+    padding: 20px 18px;
+}
+
+#save-status {
+    margin-top: 10px !important;
+    color: var(--muted);
+}
+
+@media (max-width: 720px) {
+    #editor-container {
+        min-height: 320px;
+        height: 56vh;
+    }
+
+    .ql-editor {
+        padding: 16px 14px;
+    }
+}
   

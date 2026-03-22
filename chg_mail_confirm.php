@@ -42,6 +42,7 @@ if (!$token) {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>メールアドレス変更の承認</title>
 <link href="assets/css/basic-style.css" rel="stylesheet" />
 </head>

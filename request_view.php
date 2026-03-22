@@ -63,6 +63,7 @@ $initialJson = json_string_for_script((string)$plaintext);
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title><?= h($target) ?> の開示データ</title>
 
 <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">

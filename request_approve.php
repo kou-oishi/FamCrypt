@@ -67,6 +67,7 @@ save_request_json_atomic($requestPath, $req);
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>承認完了</title>
 <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>

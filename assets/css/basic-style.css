@@ -1,54 +1,106 @@
+:root {
+    --bg-1: #f3efe5;
+    --bg-2: #dbe6ea;
+    --ink: #18202b;
+    --muted: #5d6878;
+    --line: rgba(24, 32, 43, 0.12);
+    --panel: rgba(255, 255, 255, 0.88);
+    --panel-strong: rgba(255, 255, 255, 0.96);
+    --accent: #0b5fff;
+    --accent-dark: #0847be;
+    --accent-soft: rgba(11, 95, 255, 0.11);
+    --success: #1f8f53;
+    --success-soft: rgba(31, 143, 83, 0.12);
+    --info: #6c4ccf;
+    --info-soft: rgba(108, 76, 207, 0.12);
+    --danger: #c14953;
+    --danger-soft: rgba(193, 73, 83, 0.12);
+    --shadow: 0 22px 60px rgba(28, 38, 52, 0.16);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    color-scheme: light;
+}
+
 body {
-    background-color: #f5f7fa;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     margin: 0;
-    padding: 0;
+    min-height: 100vh;
+    padding: 32px 18px 56px;
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    min-height: 100vh;
+    background:
+        radial-gradient(circle at top left, rgba(11, 95, 255, 0.16), transparent 30%),
+        radial-gradient(circle at top right, rgba(31, 143, 83, 0.12), transparent 28%),
+        linear-gradient(160deg, var(--bg-1), var(--bg-2));
+    color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    line-height: 1.6;
 }
 
 .container {
-    background-color: white;
-    padding: 2rem 3rem;
-    margin-top: 5rem;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    width: 100%;
-    max-width: 50%;
-    text-align: center;
+    width: min(100%, 760px);
+    margin-top: 28px;
+    padding: 32px;
+    border-radius: 24px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: var(--shadow);
+    text-align: left;
 }
 
 h2 {
-    margin-bottom: 0.2rem;
-    color: #333;
+    margin: 0 0 0.4rem;
+    color: var(--ink);
+    font-size: clamp(1.7rem, 2.3vw, 2.25rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
 }
-.message {
-    padding: 10px;
-    background-color: #ddffdd;
-    border: 1px solid #88cc88;
-    margin-bottom: 1em;
-    color: #336633;
+
+p {
+    margin-top: 0;
 }
-.info {
-    padding: 10px;
-    background-color: #e2ddff;
-    border: 1px solid #8892cc;
-    margin-bottom: 1em;
-    color: #2b2561;
-}
+
+.message,
+.info,
 .error {
-    color: #cc3333;
-    font-weight: bold;
-    margin-bottom: 1em;
+    margin-bottom: 1rem;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    font-weight: 600;
+}
+
+.message {
+    background: var(--success-soft);
+    border-color: rgba(31, 143, 83, 0.22);
+    color: #17663c;
+}
+
+.info {
+    background: var(--info-soft);
+    border-color: rgba(108, 76, 207, 0.2);
+    color: #4f3799;
+}
+
+.error {
+    background: var(--danger-soft);
+    border-color: rgba(193, 73, 83, 0.2);
+    color: #9d2f3a;
 }
 
 .email {
-    font-size: 0.9rem;
-    color: #555;
-    margin-bottom: 2rem;
-    font-style: italic;
+    margin: 0 0 2rem;
+    color: var(--muted);
+    font-size: 0.96rem;
 }
 
 .menu {
@@ -63,72 +115,104 @@ h2 {
 
 .menu a,
 button.menu-link {
-  display: block;
-  text-decoration: none;
-  color: #fff;
-  background-color: #007bff;
-  padding: 10px 0;
-  border-radius: 5px;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  font-size: 1rem;
-  text-align: center;
-  transition: background-color 0.3s ease;
-  width: 100%;
+    display: block;
+    width: 100%;
+    padding: 14px 18px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), #2975ff);
+    color: #fff;
+    font-size: 0.98rem;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: center;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    box-shadow: 0 10px 24px rgba(11, 95, 255, 0.22);
 }
 
 .menu a:hover,
 button.menu-link:hover {
-  background-color: #0056b3;
+    transform: translateY(-1px);
+    background: linear-gradient(135deg, var(--accent-dark), #1861ef);
+    box-shadow: 0 14px 28px rgba(11, 95, 255, 0.28);
+}
+
+.menu a:active,
+button.menu-link:active {
+    transform: translateY(0);
 }
 
 button.menu-link.view-button {
-    background-color: #28a745;
+    background: linear-gradient(135deg, var(--success), #2ba865);
+    box-shadow: 0 10px 24px rgba(31, 143, 83, 0.2);
 }
 
 button.menu-link.view-button:hover {
-    background-color: #218838;
+    background: linear-gradient(135deg, #177042, #239457);
+    box-shadow: 0 14px 28px rgba(31, 143, 83, 0.26);
 }
 
+.form {
+    margin-top: 1.5rem;
+}
 
 .form-label {
     display: block;
-    margin-bottom: 6px;
-    font-weight: 600;
-    color: #333;
-    text-align: left;
-    font-size: 0.9rem;
+    margin-bottom: 8px;
+    color: var(--ink);
+    font-size: 0.94rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
 }
 
 .form-input {
     width: 100%;
-    padding: 10px 12px;
-    margin-bottom: 16px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
+    margin-bottom: 18px;
+    padding: 13px 15px;
+    border-radius: 14px;
+    border: 1px solid rgba(24, 32, 43, 0.16);
+    background: var(--panel-strong);
+    color: var(--ink);
     font-size: 1rem;
-    box-sizing: border-box;
-    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .form-input:focus {
-    border-color: #007bff;
     outline: none;
-    box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
+    border-color: rgba(11, 95, 255, 0.55);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+    background: #fff;
 }
-
 
 .back-link {
     display: inline-block;
-    margin-top: 1.5rem;
-    font-size: 0.9rem;
-    color: #555;
+    margin-top: 1rem;
+    color: var(--muted);
     text-decoration: none;
-    transition: color 0.3s ease;
+    font-weight: 600;
 }
 
 .back-link:hover {
-    color: #007bff;
-    text-decoration: underline;
+    color: var(--accent);
+}
+
+@media (max-width: 720px) {
+    body {
+        padding: 16px 12px 32px;
+    }
+
+    .container {
+        width: 100%;
+        margin-top: 12px;
+        padding: 22px 18px;
+        border-radius: 18px;
+    }
+
+    .menu a,
+    button.menu-link {
+        padding: 13px 14px;
+        font-size: 0.95rem;
+    }
 }

@@ -180,6 +180,7 @@ $activeMap = array_fill_keys(array_keys($activeTargets), true);
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>情報開示リクエスト</title>
     <link href="assets/css/basic-style.css" rel="stylesheet">
 </head>
