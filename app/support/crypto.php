@@ -147,6 +147,14 @@ function recover_kdata_from_self_shares_with_rsa(array $userData, $rsaPrivKey): 
         return null;
     }
 
+    if (count($plainShares) === 1) {
+        $hexK = $plainShares[0];
+        $bin = @hex2bin($hexK);
+        if ($bin !== false && strlen($bin) === 32) {
+            return $bin;
+        }
+    }
+
     // Reindex to 0..N-1 to avoid 'Undefined array key 0'
     $shares0 = array_values($plainShares);
 

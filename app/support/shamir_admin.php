@@ -48,7 +48,7 @@ function run_shamir_reset(?int $requestedThreshold = null): int {
     foreach ($names as $tIdx => $target) {
         $kData  = random_bytes(32);
         $hexK   = bin2hex($kData);
-        $shares = Shamir::split($hexK, $n, $t);
+        $shares = ($n === 1 && $t === 1) ? [$hexK] : Shamir::split($hexK, $n, $t);
 
         foreach ($names as $oIdx => $owner) {
             if ($owner === $target) {
@@ -79,7 +79,7 @@ function run_shamir_reset(?int $requestedThreshold = null): int {
             throw new RuntimeException("Invalid public key for {$target}.");
         }
 
-        $selfHex = Shamir::split($hexK, $t, $t);
+        $selfHex = ($t === 1) ? [$hexK] : Shamir::split($hexK, $t, $t);
         $encSelf = [];
         foreach ($selfHex as $share) {
             if (!openssl_public_encrypt($share, $enc, $tpub)) {
