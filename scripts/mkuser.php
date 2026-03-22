@@ -3,6 +3,8 @@
 // mkuser.php — Create a new user with encrypted RSA key and password hash
 require_once __DIR__ . '/../app/support/crypto.php';
 require_once __DIR__ . '/../app/support/mail_auth.php';
+require_once __DIR__ . '/../app/support/config.php';
+require_once __DIR__ . '/../app/support/shamir_admin.php';
 
 function print_usage(): void {
     $script = basename(__FILE__);
@@ -12,7 +14,8 @@ Usage:
 
 Description:
   Create a user JSON file with password hash, RSA keypair, and encrypted private key.
-  The initial password is generated automatically and sent to the user's email address.
+  The initial password is generated automatically, emailed to the user, and the
+  Shamir distribution is refreshed afterwards.
 
 Examples:
   ./scripts/{$script} alice alice@example.com
@@ -112,5 +115,15 @@ if (!mail_auth_send_email($email, $subject, $body)) {
     exit(1);
 }
 
+$requestedThreshold = get_share_t();
+try {
+    $effectiveThreshold = run_shamir_reset($requestedThreshold);
+} catch (RuntimeException $e) {
+    fwrite(STDERR, "User was created and the initial password email was sent, but the Shamir reset failed: {$e->getMessage()}\n");
+    fwrite(STDERR, "Please inspect the current state and run ./scripts/reset_shamir.php manually.\n");
+    exit(1);
+}
+
 echo "✅ User '{$username}' created successfully.\n";
 echo "Initial password was sent to {$email}.\n";
+echo "Shamir data was refreshed with threshold {$effectiveThreshold}.\n";
